@@ -415,29 +415,39 @@ const placeMen = (b, s, x, y) => { s.anchor = [x, y]; s.path = []; for (const m 
   }
   assert.strictEqual(b.saved, mine, `all of that house out (${b.saved}/${mine})`);
 }
-{ // wipe out the rivals and a bigger column comes the next turn, announced; then the next; then nobody is left to send
+{ // wipe out the rivals and a column comes, announced: what they had left behind, never more than they started with;
+  // three quarters of it on normal, two columns and no more. On easy half of it, and the road takes two turns
   const b = mk({ objective: 'take', zombies: 'spore' });
-  assert.deepStrictEqual(b.reinf, { left: 2, sent: 0, coming: false });
+  const first = b.squads.filter((x) => !OB.bt_mine(x)).length;
+  assert.deepStrictEqual(b.reinf, { left: 2, sent: 0, coming: false, start: first });
   assert.strictEqual(mk({ objective: 'take', difficulty: 'hard' }).reinf.left, 3);
-  const wipe = () => { for (const s of b.squads.filter((x) => !OB.bt_mine(x))) { for (const m of OB.bt_squad_men(b, s)) b.men.splice(b.men.indexOf(m), 1); s.men = []; } };
-  const rivals = () => b.squads.filter((x) => !OB.bt_mine(x) && x.men.length);
-  const first = rivals().length;
-  wipe(); b.zeds.length = 0; b.wave.count = 0;
+  const wipe = (g) => { for (const s of g.squads.filter((x) => !OB.bt_mine(x))) { for (const m of OB.bt_squad_men(g, s)) g.men.splice(g.men.indexOf(m), 1); s.men = []; } };
+  const rivals = (g) => g.squads.filter((x) => !OB.bt_mine(x) && x.men.length);
+  const column = Math.round(first * 0.75);
+  wipe(b); b.zeds.length = 0; b.wave.count = 0;
   OB.bt_run_turn(b);
-  assert(b.reinf.coming && b.report.some((l) => /column/.test(l)), 'they are seen coming');
-  assert.strictEqual(rivals().length, 0, 'not there yet: you get one turn');
+  assert(b.reinf.coming && b.report.some((l) => /column/.test(l) && /next turn/.test(l)), 'they are seen coming');
+  assert.strictEqual(rivals(b).length, 0, 'not there yet: you get one turn');
   OB.bt_begin_turn(b);
-  assert.strictEqual(rivals().length, first + 1, 'one squad bigger than the company you beat');
-  assert(rivals().every((s) => s.anchor[1] < 3 && s.path.length), 'from the north, already on the move');
+  assert.strictEqual(rivals(b).length, column, 'three quarters of the company you beat');
+  assert(rivals(b).every((s) => s.anchor[1] < 3 && s.path.length), 'from the north, already on the move');
   while (b.phase === 'resolve' && !b.over) OB.bt_tick(b);
-  wipe(); b.zeds.length = 0; b.wave.count = 0;
+  wipe(b); b.zeds.length = 0; b.wave.count = 0;
   if (!b.over) OB.bt_run_turn(b);
   OB.bt_begin_turn(b);
-  assert.strictEqual(rivals().length, first + 2, 'and the next is bigger again');
+  assert.strictEqual(rivals(b).length, column, 'and the next is no bigger');
   while (b.phase === 'resolve' && !b.over) OB.bt_tick(b);
-  wipe(); b.zeds.length = 0; b.wave.count = 0;
+  wipe(b); b.zeds.length = 0; b.wave.count = 0;
   if (!b.over) OB.bt_run_turn(b);
   assert(!b.reinf.coming && b.reinf.sent === 2, 'on normal, two columns and no more');
+  const e = mk({ objective: 'take', zombies: 'spore', difficulty: 'easy' }), n0 = e.reinf.start;
+  wipe(e); e.zeds.length = 0; e.wave.count = 0;
+  OB.bt_run_turn(e);
+  assert(e.report.some((l) => /in 2 turns/.test(l)), 'on easy the road is longer');
+  OB.bt_begin_turn(e); assert.strictEqual(rivals(e).length, 0, 'still on the road');
+  while (e.phase === 'resolve' && !e.over) OB.bt_tick(e);
+  e.zeds.length = 0; e.wave.count = 0;
+  if (!e.over) { OB.bt_begin_turn(e); assert.strictEqual(rivals(e).length, Math.max(1, Math.round(n0 * 0.5)), 'and then half of what you beat'); }
 }
 { // holding every base does not end it early while the rivals still have columns to send
   const b = mk({ objective: 'take', zombies: 'spore' });

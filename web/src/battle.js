@@ -469,7 +469,7 @@ function bt_new(cfg) {
   bt_generate(b);
   for (const h of b.houses || []) b.barricades[bt_idx(b, h.door[0], h.door[1])] = 360;     // the survivors nailed their door shut, well: it holds until help can get there
   bt_deploy(b);
-  if (b.objective === 'take' && b.cfg.rivals !== 'none') b.reinf = { left: b.cfg.reinforcements !== undefined ? b.cfg.reinforcements : (BT_REINFORCEMENTS[b.cfg.difficulty] || 2), sent: 0, coming: false };
+  if (b.objective === 'take' && b.cfg.rivals !== 'none') b.reinf = { left: b.cfg.reinforcements !== undefined ? b.cfg.reinforcements : (BT_REINFORCEMENTS[b.cfg.difficulty] || 2), sent: 0, coming: false, start: b.squads.filter((q) => !bt_mine(q)).length };
   if (b.cfg.defend) for (const q of b.bases) q.owner = 'you';           // a defence: the bases are yours to keep
   bt_seed_dead(b);
   bt_plan_wave(b);
@@ -504,12 +504,15 @@ function bt_make_squad(b, type, side, spot, name, call, nextName) {
 }
 
 // The rival company's reinforcements: when every rival squad is down, a fresh column is seen coming and arrives from the
-// north the turn after, one squad bigger than the last. Easy sends one, normal two, hard three; then nobody is left to send.
+// north. It is what the company had left behind, never more than it started with: half of it on easy, three quarters
+// on normal, all of it on hard, and the road takes two turns on easy. Easy sends one column, normal two, hard three.
 const BT_REINFORCEMENTS = { easy: 1, normal: 2, hard: 3 };
+const BT_COLUMN = { easy: { share: 0.5, eta: 2 }, normal: { share: 0.75, eta: 1 }, hard: { share: 1, eta: 1 } };
 function bt_rival_column(b) {
-  const rv = BT_RIVALS[b.cfg.rivals], d = b.cfg.difficulty, base = d === 'easy' ? rv.forces.slice(0, 3) : d === 'hard' ? rv.forces.concat(['line']) : rv.forces.slice();
-  const extra = ['line', 'scout', 'line', 'heavy'];
-  return base.concat(extra.slice(0, (b.reinf ? b.reinf.sent : 0) + 1)).slice(0, 6);           // six squads at most on the road
+  const rv = BT_RIVALS[b.cfg.rivals], C = BT_COLUMN[b.cfg.difficulty] || BT_COLUMN.normal;
+  const n0 = (b.reinf && b.reinf.start) || rv.forces.length;
+  const n = Math.max(1, Math.min(4, Math.round(n0 * C.share)));
+  return Array.from({ length: n }, (_, i) => rv.forces[i % rv.forces.length]);
 }
 function bt_send_column(b) {
   const types = bt_rival_column(b), era = BT_ERAS[b.era] || BT_ERAS.modern;
@@ -865,7 +868,7 @@ function bt_face(b, squad_id, x, y) {
 function bt_begin_turn(b) {
   if (b.phase !== 'plan' || b.over) return false;
   b.report = [];
-  if (b.reinf && b.reinf.coming) bt_send_column(b);
+  if (b.reinf && b.reinf.coming && --b.reinf.coming <= 0) bt_send_column(b);
   bt_rival_orders(b);
   b.phase = 'resolve'; b.t = 0;
   const era = BT_ERAS[b.era] || BT_ERAS.modern;
@@ -1502,8 +1505,9 @@ function bt_end_turn(b) {
   if (b.over) return;
   // the rivals' last squad is down: if they have anyone left to send, a column is seen coming
   if (b.reinf && !b.reinf.coming && b.reinf.sent < b.reinf.left && b.turn < b.turns && !b.men.some((m) => bt_side_of(b, m) === 'rival')) {
-    b.reinf.coming = true;
-    b.report.push(`Lookouts see a column of ${bt_rival_name(b)} on the north road: ${bt_rival_column(b).length} squads, here next turn.`);
+    const eta = (BT_COLUMN[b.cfg.difficulty] || BT_COLUMN.normal).eta;
+    b.reinf.coming = eta;
+    b.report.push(`Lookouts see a column of ${bt_rival_name(b)} on the north road: ${bt_rival_column(b).length} squad${bt_rival_column(b).length > 1 ? 's' : ''}, here ${eta > 1 ? `in ${eta} turns` : 'next turn'}.`);
   }
   b.turn++; b.t = 0; b.phase = 'plan';
   bt_plan_wave(b);

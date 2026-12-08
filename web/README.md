@@ -67,9 +67,10 @@ is plain JSON, so a saved battle goes on exactly as it would have). Front-end: `
   (twelve turns: four buildings marked A to D, each infested; a base is yours after four seconds with your men inside and
   nobody else, living or dead; bases you hold restock ammunition. A rival faction of the era comes from the north for the
   same bases and shoots at you and at the dead: raiders, the military (with a machine gun) or a cult that does not break;
-  four squads on normal, three on easy, five on hard. Wipe them out and a column of reinforcements, announced the turn
-  before with an amber band on the north edge, arrives one squad bigger each time: one column on easy, two on normal, three
-  on hard. Holding every base through a whole turn wins early, for you only once they have nobody left to send; otherwise
+  four squads on normal, three on easy, five on hard. Wipe them out and a column of reinforcements, announced with an
+  amber band on the north edge, arrives with what they had left behind, never more than they started with: half their
+  starting squads two turns later on easy, three quarters the next turn on normal, all of them on hard; one column on easy,
+  two on normal, three on hard. Holding every base through a whole turn wins early, for you only once they have nobody left to send; otherwise
   whoever holds more at the end). The map labels what matters: REFUGE, SURVIVORS, EXIT and the bases, coloured
   by owner.
 * **Your company** is bought on the setup screen from 13 points, one to five squads: riflemen (or the era's line) 3,
@@ -139,8 +140,10 @@ Engine: `src/campaign.js` (pure and deterministic like a battle, saved under `ou
 * **Hard from the first night** (`CP_DIFF`; normal is meant to be hard, easy is the gentler first version): a horde comes for
   Florida the first night; every battle costs a supply of fuel and food (without it nobody goes out; resting is free); you start with six supplies and
   two recruits; districts away from Florida start more infested and the empty ones get worse every five days; clearing a
-  district is a real fight (bigger waves from three sides, more dead inside); factions field an extra squad and come back
-  after a day. Losing a defence of Florida does not end it: home is sacked (half the supplies and recruits) and scarred (one
+  district is a real fight (bigger waves from three sides, more dead inside); factions come back after a day, and the company a faction fields grows with
+  the barrios it holds (in an assault, one squad plus one for every two barrios; one fewer on easy, one more on hard), so a
+  big faction is worn down before it is attacked: a measured sensible player wins an assault on normal about two times in
+  five against a faction of two or three barrios and almost never against one of six; easy almost always, hard rarely. Losing a defence of Florida does not end it: home is sacked (half the supplies and recruits) and scarred (one
   level of the dead; a rest day cleans one).
 * **A night held is graded**: a Hold that reaches the last turn is won, but how it was won follows you. *Clean* (no dead
   inside, the refuge at 60% or more) costs nothing. *Costly* (the dead got in, or the refuge is under 60%) costs two supplies

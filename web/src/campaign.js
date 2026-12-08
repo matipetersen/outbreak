@@ -99,8 +99,8 @@ const CP_FEATURES = {
 // for Florida on the first night.
 const CP_DIFF = {
   easy: { supplies: 10, recruits: 4, dead: 0, cost: 0, clear: [0.55, 10], rivals: -1, truce: 2, threat: 0.35, horde: 0.3, horde_at: 3, escalate: 0, first: false },
-  normal: { supplies: 6, recruits: 2, dead: 1, cost: 1, clear: [0.6, 8], rivals: 1, truce: 1, threat: 0.5, horde: 0.45, horde_at: 3, escalate: 5, first: true },
-  hard: { supplies: 4, recruits: 1, dead: 1, cost: 2, clear: [0.85, 8], rivals: 2, truce: 1, threat: 0.6, horde: 0.55, horde_at: 2, escalate: 3, first: true },
+  normal: { supplies: 6, recruits: 2, dead: 1, cost: 1, clear: [0.6, 8], rivals: 0, truce: 1, threat: 0.5, horde: 0.45, horde_at: 3, escalate: 5, first: true },
+  hard: { supplies: 4, recruits: 1, dead: 1, cost: 2, clear: [0.75, 8], rivals: 1, truce: 1, threat: 0.6, horde: 0.55, horde_at: 2, escalate: 3, first: true },
 };
 const cp_diff = (cs) => CP_DIFF[cs.difficulty] || CP_DIFF.normal;
 
@@ -246,7 +246,7 @@ function cp_battle_cfg(cs, op) {
   const D = cp_diff(cs), diff = D.rivals;
   if (op.kind === 'clear') Object.assign(cfg, { objective: 'take', rivals: 'none', density: D.clear[0] + 0.3 * z.dead, turns: D.clear[1] });
   // the size of a faction's company follows the territory behind it
-  else if (op.kind === 'assault') Object.assign(cfg, { objective: 'take', rivals: op.by, rival_name: CP_FACTIONS[op.by].name, rival_squads: Math.max(2, Math.min(5, 2 + held(op.by) + diff)), reinforcements: left(op.by), density: 0.4 + 0.2 * z.dead });
+  else if (op.kind === 'assault') Object.assign(cfg, { objective: 'take', rivals: op.by, rival_name: CP_FACTIONS[op.by].name, rival_squads: Math.max(2, Math.min(5, 1 + Math.ceil(held(op.by) / 2) + diff)), reinforcements: left(op.by), density: 0.4 + 0.2 * z.dead });
   else if (op.kind === 'defend' && op.by === 'dead') Object.assign(cfg, { objective: 'hold', turns: 8, density: 0.5 + 0.15 * Math.max(...meta.adj.map((n) => cs.zones[n].dead)) });
   else if (op.kind === 'defend') Object.assign(cfg, { objective: 'take', rivals: op.by, rival_name: CP_FACTIONS[op.by].name, defend: true, turns: 8, rival_squads: Math.max(2, Math.min(4, held(op.by) + (diff < 0 ? 0 : 1))), reinforcements: Math.min(1, left(op.by)), density: 0.5 });
   else if (op.kind === 'rescue') Object.assign(cfg, { objective: 'rescue', density: 0.5 + 0.3 * z.dead });
