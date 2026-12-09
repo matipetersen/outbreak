@@ -125,9 +125,9 @@ const fakeBattle = (cs, victory, losses = 0) => ({ over: { victory }, kills: 5, 
   OB.cp_choose(cs, { kind: 'rest' });
   assert(cs.supplies > s0 && cs.recruits >= r0 + 3);
   const w = mk({});
-  for (const id of ['olivos', 'munro', 'martelli', 'martinez', 'boulogne', 'sanisidro', 'tigre']) w.zones[id].owner = 'you';
+  for (const id of ['olivos', 'munro', 'martelli', 'martinez', 'boulogne', 'sanisidro', 'tigre', 'carapachay', 'villaadelina']) w.zones[id].owner = 'you';
   OB.cp_choose(w, { kind: 'rest' });
-  assert(w.over && w.over.victory && w.over.title === 'Zona Norte', 'eight districts');
+  assert(w.over && w.over.victory && w.over.title === 'Zona Norte', 'ten districts');
 }
 { // deterministic, and a save goes on as if it had not been saved
   const run = (cs) => { for (let i = 0; i < 6 && !cs.over; i++) { if (cs.event) OB.cp_decide(cs, 0); else OB.cp_choose(cs, { kind: 'rest' }); } return cs; };
@@ -291,5 +291,39 @@ const fakeBattle = (cs, victory, losses = 0) => ({ over: { victory }, kills: 5, 
     guard += g.lost; charge += c.lost;
   }
   assert(guard < charge, `holding ground costs fewer men than charging (${guard} vs ${charge})`);
+}
+{ // the factions think: each follows a plan drawn from what it is like, for a few days, and the plans differ game to game
+  const plans = new Set();
+  for (let seed = 1; seed <= 12; seed++) { const cs = mk({ seed }); OB.cp_choose(cs, { kind: 'rest' }); for (const f of OB.CP.HOSTILE) if (cs.ai[f]) plans.add(f + ':' + cs.ai[f].plan); }
+  assert(plans.size >= 8, `a dozen games, many different first nights (${[...plans].join(' ')})`);
+  for (const f of OB.CP.HOSTILE) for (const p of Object.keys(OB.CP_AI[f].plans)) assert(OB.CP_RUMOURS[p], p);
+  // every plan does what it says, sooner or later
+  const tryPlan = (f, plan, setup, check) => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const cs = mk({ seed }); setup(cs); cs.ai = { [f]: { plan, until: cs.day + 9, str: 0 } };
+      const fickle = OB.CP_AI[f].fickle; OB.CP_AI[f].fickle = 0;
+      const before = JSON.parse(JSON.stringify(cs)); OB.cp_faction_night(cs, f); OB.CP_AI[f].fickle = fickle;
+      if (check(cs, before)) return true;
+    }
+    return false;
+  };
+  assert(tryPlan('raiders', 'loot', (cs) => { cs.zones.munro.owner = 'you'; cs.supplies = 9; }, (cs, b) => cs.supplies < b.supplies && cs.log.some((l) => /emboscaron/.test(l.text))), 'loot: they hit your supply runs');
+  assert(tryPlan('raiders', 'feud', (cs) => { cs.zones.sanisidro.owner = 'cult'; cs.zones.martinez.owner = 'cult'; }, (cs, b) => Object.keys(cs.zones).some((id) => b.zones[id].owner === 'cult' && cs.zones[id].owner === 'raiders') || cs.log.some((l) => /sacaron corriendo/.test(l.text))), 'feud: they fight another faction');
+  assert(tryPlan('cult', 'convert', () => {}, (cs, b) => Object.keys(cs.zones).some((id) => cs.zones[id].dead > b.zones[id].dead)), 'convert: the dead let in next door');
+  assert(tryPlan('military', 'regroup', () => {}, (cs) => cs.ai.military.str === 1), 'regroup: they gather people');
+  assert(tryPlan('raiders', 'raid', (cs) => { cs.zones.munro.owner = 'you'; }, (cs) => cs.threat && cs.threat.by === 'raiders'), 'raid: they come for you');
+  // and what they gathered shows up in the next fight against them, then it is spent
+  const cs = mk({}); cs.zones.munro.owner = 'you'; cs.supplies = 20;
+  const base = OB.cp_battle_cfg(cs, { kind: 'assault', zone: 'boulogne', by: 'raiders' }).rival_squads;
+  cs.ai = { raiders: { plan: 'regroup', until: 9, str: 2 } };
+  assert.strictEqual(OB.cp_battle_cfg(cs, { kind: 'assault', zone: 'boulogne', by: 'raiders' }).rival_squads, Math.min(5, base + 2), 'two more squads');
+}
+{ // a campaign saved before the west was on the map loads with the new barrios, and plays on
+  const cs = mk({ seed: 4 }), st = memStore();
+  for (const id of ['carapachay', 'villaadelina', 'ballester', 'sanmiguel', 'dontorcuato', 'benavidez']) delete cs.zones[id];
+  delete cs.ai; OB.cp_save(cs, st);
+  const c = OB.cp_load(st);
+  assert(c.zones.sanmiguel && c.zones.sanmiguel.owner === 'military' && c.zones.carapachay.owner === null);
+  for (let i = 0; i < 4 && !c.over; i++) { if (c.event) OB.cp_decide(c, 0); else OB.cp_choose(c, { kind: 'rest' }); }
 }
 console.log('campaign tests passed');

@@ -130,6 +130,7 @@ function renderPanel(p) {
   if (owner && owner !== 'you' && CP_FACTIONS[owner].blurb) notes.push(CP_FACTIONS[owner].blurb);
   if (owner === 'enclave') notes.push(`Su buena voluntad: ${cs.rep.enclave}/4. Con cuatro, se suman a vos.`);
   if (CP.HOSTILE.includes(owner) && cs.truce[owner] >= cs.day) notes.push(`En paz con vos hasta el día ${cs.truce[owner] + 1}.`);
+  if (CP.HOSTILE.includes(owner) && cs.ai && cs.ai[owner] && cs.ai[owner].str) notes.push(`Juntaron gente: la próxima vez que los enfrentes traen ${cs.ai[owner].str === 1 ? 'una escuadra' : `${cs.ai[owner].str} escuadras`} más.`);
   if (st.survivors > 0) notes.push(`Hay sobrevivientes haciendo señas: ${st.survivors === 1 ? 'queda un día' : `quedan ${st.survivors} días`} para llegar.`);
   if (st.cache) notes.push('Por acá hay un arsenal de la policía.');
   if (notes.length) p.append(el('div', 'cp-notes', notes.map((n) => el('div', null, n))));
@@ -243,7 +244,7 @@ function menu() {
       el('div', null, 'Anillo naranja: pegado a lo tuyo, podés operar ahí. Puntos rojos: cuántos muertos hay. Pulso rojo: amenazado. ! : sobrevivientes haciendo señas.'),
       el('div', null, 'H hospital (+2 reclutas por día), D depósito (+3 suministros por día), A arsenal (equipos de ametralladora). ★ Florida: si la perdés, se terminó.'),
       el('div', null, 'Cada noche tus barrios producen, los muertos se expanden y las facciones se mueven. Una amenaza que nadie atiende es un barrio perdido.'),
-      el('div', null, 'Ganás con ocho barrios, o con cinco cuando los Segadores, los Milicos y los Renacidos se queden sin nada.'),
+      el('div', null, 'Ganás con diez barrios, o con cinco cuando los Segadores, los Milicos y los Renacidos se queden sin nada.'),
       el('div', null, 'Las batallas se pelean en un plano de cada barrio. La pantalla de batalla está en inglés.'),
     ]));
     const m = el('div', 'menu');

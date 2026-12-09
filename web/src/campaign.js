@@ -7,16 +7,36 @@
 // dead spread, the factions expand and come for you, and something happens that asks you to decide. What you decide
 // changes the map. The state is plain JSON with its own random stream, like a battle.
 
-const CP = { SAVE_KEY: 'outbreak.campaign.v1', WIN_ZONES: 8, HOSTILE: ['raiders', 'military', 'cult'] };
+const CP = { SAVE_KEY: 'outbreak.campaign.v1', WIN_ZONES: 10, HOSTILE: ['raiders', 'military', 'cult'] };
 
 // Every faction's name is a plural, so the sentences read the same for all of them.
 const CP_FACTIONS = {
   you: { name: 'Los tuyos', color: '#55b3c4' },
-  raiders: { name: 'Los Segadores', color: '#e2573f', blurb: 'Bandas que se quedaron con la Panamericana cuando se fue la policía. Saquean, tiran, y se borran cuando la cosa se pone fea.', expand: 0.45 },
-  military: { name: 'Los Milicos', color: '#7fa05a', blurb: 'Lo que queda de la Fuerza de Tareas Conjunta, atrincherada en Campo de Mayo. Entrenados, bien armados, y cumpliendo órdenes que ya nadie da.', expand: 0.3 },
-  cult: { name: 'Los Renacidos', color: '#b87ad0', blurb: 'Creen que los infectados ascendieron, y tienen la catedral. Mal armados, pero no aflojan nunca.', expand: 0.35 },
+  raiders: { name: 'Los Segadores', color: '#e2573f', blurb: 'Bandas que se quedaron con la Panamericana cuando se fue la policía. Saquean, tiran, y se borran cuando la cosa se pone fea.' },
+  military: { name: 'Los Milicos', color: '#7fa05a', blurb: 'Lo que queda de la Fuerza de Tareas Conjunta, atrincherada en Campo de Mayo. Entrenados, bien armados, y cumpliendo órdenes que ya nadie da.' },
+  cult: { name: 'Los Renacidos', color: '#b87ad0', blurb: 'Creen que los infectados ascendieron, y tienen la catedral. Mal armados, pero no aflojan nunca.' },
   enclave: { name: 'Los del Unicenter', color: '#d99a2b', blurb: 'Familias atrincheradas en el shopping. Comercian, y se acuerdan de los favores.' },
 };
+// How each faction thinks at night. Every faction follows a plan for a few days, drawn at random from what it is like,
+// and sometimes changes its mind early; rumours of a new plan reach you when it borders you. expand: take an empty
+// barrio next door; raid: come for one of yours; feud: fight another faction for a barrio; loot: hit your supply runs;
+// dig: clean its streets and fortify; regroup: gather people (a bigger company next time you meet); convert: let the dead
+// into a neighbour's streets. days: how long a plan lasts; fickle: the nightly chance it drops a plan early.
+const CP_AI = {
+  raiders: { plans: { expand: 3, raid: 4, feud: 2, loot: 3, regroup: 1 }, days: [1, 2], fickle: 0.3 },
+  military: { plans: { expand: 3, raid: 2, feud: 2, dig: 3, regroup: 2 }, days: [3, 4], fickle: 0.1 },
+  cult: { plans: { expand: 3, raid: 3, feud: 1, dig: 1, regroup: 2, convert: 3 }, days: [2, 3], fickle: 0.2 },
+};
+const CP_RUMOURS = {
+  expand: (f) => `Dicen que ${f} quieren más calles: se los vio midiendo los barrios vacíos.`,
+  raid: (f) => `Dicen que ${f} están mirando para tu lado.`,
+  feud: (f) => `Dicen que ${f} andan buscando pelea con los vecinos.`,
+  loot: (f) => `Dicen que ${f} salen de noche a cortar caminos.`,
+  dig: (f) => `Dicen que ${f} se están atrincherando.`,
+  regroup: (f) => `Dicen que ${f} están juntando gente.`,
+  convert: (f) => `Dicen que ${f} van a abrirles las puertas a los muertos.`,
+};
+
 // The squad types, as the campaign calls them.
 const CP_TYPES = { line: 'Fusileros', shield: 'Escudos', heavy: 'Ametralladora', scout: 'Exploradores' };
 
@@ -32,11 +52,11 @@ const CP_ZONES = {
     places: ['Estación Florida', 'Súper de Av. Maipú', 'Salón parroquial', 'Gimnasio de la escuela'],
     layout: { roads: [[16, 0, 17, 31], [0, 9, 15, 9]], rails: [[0, 16, 23, 16]], parks: [[9, 3, 13, 7]],
               bases: [[7, 17, 12, 20, 'n'], [18, 4, 22, 8, 'w'], [2, 3, 6, 7, 's'], [3, 21, 9, 25, 'n']] } },
-  martelli: { name: 'Villa Martelli', partido: 'Vicente López', x: 50, y: 93, adj: ['florida', 'munro'], refuge: 'Terminal de colectivos',
+  martelli: { name: 'Villa Martelli', partido: 'Vicente López', x: 50, y: 93, adj: ['florida', 'munro', 'carapachay'], refuge: 'Terminal de colectivos',
     places: ['Tecnópolis', 'Puente de General Paz', 'Terminal de colectivos', 'Salita'],
     layout: { roads: [[0, 25, 23, 26], [12, 0, 12, 24]], parks: [[2, 11, 10, 14]],
               bases: [[2, 4, 10, 10, 'se'], [14, 20, 18, 23, 's'], [15, 6, 21, 11, 'w'], [3, 16, 7, 20, 'e']] } },
-  munro: { name: 'Munro', partido: 'Vicente López', x: 48, y: 79, adj: ['florida', 'martelli', 'boulogne', 'martinez'], refuge: 'Club',
+  munro: { name: 'Munro', partido: 'Vicente López', x: 48, y: 79, adj: ['florida', 'martelli', 'boulogne', 'martinez', 'carapachay', 'villaadelina'], refuge: 'Club',
     places: ['Puente de la Panamericana', 'Ferretería', 'Club', 'Panadería'],
     layout: { roads: [[1, 0, 3, 31], [4, 17, 23, 17], [14, 0, 14, 16]], parks: [[16, 10, 22, 13]],
               bases: [[5, 11, 8, 15, 'w'], [16, 19, 20, 22, 'n'], [16, 3, 22, 8, 'ws'], [7, 20, 11, 23, 'n']] } },
@@ -48,7 +68,7 @@ const CP_ZONES = {
     places: ['Catedral', 'Tribunas del Hipódromo', 'Estación San Isidro', 'Viejo municipio'],
     layout: { water: [[21, 0, 23, 31]], fields: [[18, 0, 20, 31]], rails: [[10, 0, 10, 31]], roads: [[0, 13, 17, 13], [14, 0, 14, 12]], parks: [[11, 4, 13, 9], [1, 8, 8, 11]],
               bases: [[15, 4, 19, 9, 'w'], [2, 3, 8, 7, 's'], [11, 17, 15, 20, 'w'], [2, 18, 7, 22, 'e']] } },
-  boulogne: { name: 'Boulogne', partido: 'San Isidro', x: 54, y: 62, adj: ['munro', 'martinez', 'sanisidro', 'campomayo', 'pacheco'], refuge: 'Galpón',
+  boulogne: { name: 'Boulogne', partido: 'San Isidro', x: 54, y: 62, adj: ['munro', 'martinez', 'sanisidro', 'campomayo', 'pacheco', 'villaadelina', 'dontorcuato'], refuge: 'Galpón',
     places: ['Peaje de la Panamericana', 'Galpón', 'Escuela', 'Estación de servicio'],
     layout: { roads: [[10, 0, 12, 31], [0, 18, 9, 18]], fields: [[16, 3, 22, 12]],
               bases: [[13, 8, 16, 11, 'w'], [2, 6, 8, 12, 'e'], [16, 15, 21, 19, 'w'], [13, 21, 17, 24, 'w']] } },
@@ -60,31 +80,57 @@ const CP_ZONES = {
     places: ['Puerto de Frutos', 'Estación Delta', 'Entrada del Parque de la Costa', 'Club de remo'],
     layout: { water: [[11, 0, 12, 31]], roads: [[0, 14, 23, 14]], rails: [[21, 15, 21, 31]], parks: [[14, 9, 22, 12]],
               bases: [[3, 4, 9, 9, 'e'], [14, 18, 19, 22, 'n'], [15, 4, 20, 8, 's'], [3, 17, 9, 21, 'e']] } },
-  pacheco: { name: 'General Pacheco', partido: 'Tigre', x: 54, y: 40, adj: ['boulogne', 'sanfernando', 'tigre', 'nordelta', 'campomayo', 'escobar'], refuge: 'Planta Ford', feature: 'depot',
+  pacheco: { name: 'General Pacheco', partido: 'Tigre', x: 54, y: 40, adj: ['boulogne', 'sanfernando', 'tigre', 'nordelta', 'campomayo', 'escobar', 'dontorcuato', 'benavidez'], refuge: 'Planta Ford', feature: 'depot',
     places: ['Planta Ford', 'Playa de carga', 'Comedor', 'Depósito de repuestos'],
     layout: { roads: [[0, 15, 23, 15], [12, 16, 12, 31]], fences: [[0, 13, 13, 13]],
               bases: [[1, 3, 12, 11, 'se'], [14, 4, 21, 9, 'w'], [3, 18, 8, 22, 'n'], [15, 19, 21, 23, 'w']] } },
-  campomayo: { name: 'Campo de Mayo', partido: 'San Miguel', x: 34, y: 54, adj: ['boulogne', 'pacheco', 'pilar'], refuge: 'Cuadras', feature: 'armory',
+  campomayo: { name: 'Campo de Mayo', partido: 'San Miguel', x: 34, y: 54, adj: ['boulogne', 'pacheco', 'pilar', 'ballester', 'sanmiguel', 'dontorcuato'], refuge: 'Cuadras', feature: 'armory',
     places: ['Cuadras', 'Arsenal', 'Aeródromo', 'Parque automotor'],
     layout: { fields: [[0, 4, 23, 26]], roads: [[2, 14, 21, 15]], fences: [[0, 12, 9, 12], [13, 12, 23, 12]],
               bases: [[2, 4, 8, 9, 's'], [15, 4, 19, 8, 's'], [14, 18, 17, 21, 'n'], [3, 18, 10, 23, 'n']] } },
-  nordelta: { name: 'Nordelta', partido: 'Tigre', x: 60, y: 20, adj: ['tigre', 'pacheco', 'escobar'], refuge: 'Garita de entrada',
+  nordelta: { name: 'Nordelta', partido: 'Tigre', x: 60, y: 20, adj: ['tigre', 'pacheco', 'escobar', 'benavidez'], refuge: 'Garita de entrada',
     places: ['Garita de entrada', 'Club del lago', 'Paseo comercial', 'Colegio'],
     layout: { water: [[8, 10, 15, 18], [17, 20, 21, 24]], roads: [[3, 0, 3, 26], [0, 26, 23, 26]], parks: [[16, 2, 22, 7]],
               bases: [[10, 21, 13, 24, 's'], [16, 11, 20, 15, 'n'], [4, 12, 7, 18, 'w'], [5, 3, 10, 7, 's']] } },
-  escobar: { name: 'Escobar', partido: 'Escobar', x: 42, y: 10, adj: ['nordelta', 'pacheco', 'pilar'], refuge: 'Cooperativa',
+  escobar: { name: 'Escobar', partido: 'Escobar', x: 42, y: 10, adj: ['nordelta', 'pacheco', 'pilar', 'benavidez'], refuge: 'Cooperativa',
     places: ['Mercado de flores', 'Cruce de la Panamericana', 'Cooperativa', 'Iglesia'],
     layout: { roads: [[11, 0, 12, 31], [0, 13, 10, 13]], fields: [[14, 3, 22, 8], [1, 15, 9, 16]],
               bases: [[2, 4, 8, 9, 's'], [13, 11, 16, 14, 'w'], [15, 20, 21, 24, 'w'], [3, 18, 7, 22, 'e']] } },
-  pilar: { name: 'Pilar', partido: 'Pilar', x: 18, y: 24, adj: ['campomayo', 'escobar'], refuge: 'Frigorífico',
+  pilar: { name: 'Pilar', partido: 'Pilar', x: 18, y: 24, adj: ['campomayo', 'escobar', 'sanmiguel'], refuge: 'Frigorífico',
     places: ['Parque industrial', 'Frigorífico', 'Playa ferroviaria', 'Capilla'],
     layout: { roads: [[0, 13, 23, 13], [8, 0, 8, 12]], rails: [[0, 16, 23, 16]],
               bases: [[1, 3, 6, 8, 'e'], [16, 3, 22, 9, 'w'], [11, 18, 17, 22, 'n'], [2, 20, 6, 24, 'e']], extra: [[10, 3, 14, 7, 's']] } },
+  // the west: the far side of the Panamericana and the General Paz, toward San Martín and San Miguel
+  carapachay: { name: 'Carapachay', partido: 'Vicente López', x: 36, y: 86, adj: ['munro', 'martelli', 'villaadelina', 'ballester'], refuge: 'Escuela técnica',
+    places: ['Estación Carapachay', 'Galpones de la avenida', 'Escuela técnica', 'Parroquia'],
+    layout: { roads: [[0, 10, 23, 10], [15, 11, 15, 31]], rails: [[6, 0, 6, 9]],
+              bases: [[1, 13, 8, 18, 'ne'], [17, 13, 22, 18, 'w'], [8, 22, 13, 26, 'n'], [16, 2, 21, 7, 's']] } },
+  villaadelina: { name: 'Villa Adelina', partido: 'San Isidro', x: 38, y: 71, adj: ['munro', 'boulogne', 'carapachay', 'ballester'], refuge: 'Club Atlético',
+    places: ['Estación Villa Adelina', 'Club Atlético', 'Supermercado', 'Capilla'],
+    layout: { rails: [[12, 0, 12, 31]], roads: [[0, 20, 11, 20], [13, 8, 23, 8]], parks: [[15, 22, 21, 27]],
+              bases: [[2, 4, 9, 9, 'se'], [15, 11, 21, 16, 'n'], [3, 23, 9, 27, 'n'], [14, 1, 20, 5, 's']] } },
+  ballester: { name: 'Villa Ballester', partido: 'General San Martín', x: 20, y: 78, adj: ['carapachay', 'villaadelina', 'campomayo', 'sanmiguel'], refuge: 'Club social',
+    places: ['Estación Villa Ballester', 'Club social', 'Mercado municipal', 'Iglesia'],
+    layout: { rails: [[0, 14, 23, 14]], roads: [[10, 0, 10, 13], [10, 15, 10, 31]],
+              bases: [[1, 3, 8, 8, 'e'], [13, 3, 20, 9, 'w'], [2, 18, 8, 23, 'e'], [13, 19, 21, 25, 'w']] } },
+  sanmiguel: { name: 'San Miguel', partido: 'San Miguel', x: 12, y: 54, adj: ['campomayo', 'pilar', 'ballester'], refuge: 'Cuartel de bomberos',
+    places: ['Estación San Miguel', 'Hospital', 'Galería comercial', 'Cuartel de bomberos'],
+    layout: { roads: [[0, 12, 23, 13], [17, 14, 17, 31]], rails: [[5, 0, 5, 11]], parks: [[8, 2, 14, 7]],
+              bases: [[16, 2, 22, 8, 'sw'], [1, 16, 7, 21, 'e'], [9, 17, 14, 22, 'e'], [18, 23, 22, 28, 'w']] } },
+  dontorcuato: { name: 'Don Torcuato', partido: 'Tigre', x: 42, y: 44, adj: ['campomayo', 'pacheco', 'boulogne'], refuge: 'Corralón',
+    places: ['Viejo aeródromo', 'Estación Don Torcuato', 'Corralón', 'Escuela'],
+    layout: { fields: [[1, 2, 22, 9]], roads: [[0, 12, 23, 12], [11, 13, 11, 31]],
+              bases: [[3, 3, 8, 7, 's'], [15, 3, 20, 7, 's'], [2, 16, 8, 21, 'e'], [14, 17, 20, 22, 'w']] } },
+  benavidez: { name: 'Benavídez', partido: 'Tigre', x: 50, y: 28, adj: ['pacheco', 'nordelta', 'escobar'], refuge: 'Vivero',
+    places: ['Rotonda de Benavídez', 'Vivero', 'Barrio cerrado', 'Capilla'],
+    layout: { water: [[0, 0, 3, 10]], roads: [[5, 16, 23, 16], [14, 0, 14, 15]], fences: [[16, 18, 23, 18]], parks: [[17, 1, 22, 6]],
+              bases: [[6, 3, 11, 8, 'e'], [16, 9, 21, 13, 'w'], [3, 19, 9, 23, 'e'], [15, 21, 21, 26, 'n']] } },
 };
 const CP_START = {
   florida: ['you', 0], martinez: ['enclave', 0], sanisidro: ['cult', 1], boulogne: ['raiders', 1], pacheco: ['raiders', 1],
   campomayo: ['military', 0], pilar: ['military', 1], olivos: [null, 1], martelli: [null, 2], munro: [null, 1],
   sanfernando: [null, 2], tigre: [null, 3], nordelta: [null, 2], escobar: [null, 2],
+  carapachay: [null, 1], villaadelina: [null, 2], ballester: [null, 2], sanmiguel: ['military', 1], dontorcuato: [null, 2], benavidez: [null, 2],
 };
 const CP_FEATURES = {
   hospital: 'Hospital: dos reclutas más por día mientras lo tengas.',
@@ -99,8 +145,8 @@ const CP_FEATURES = {
 // for Florida on the first night.
 const CP_DIFF = {
   easy: { supplies: 10, recruits: 4, dead: 0, cost: 0, clear: [0.55, 10], rivals: -1, truce: 2, threat: 0.35, horde: 0.3, horde_at: 3, escalate: 0, first: false },
-  normal: { supplies: 6, recruits: 2, dead: 1, cost: 1, clear: [0.6, 8], rivals: 1, truce: 1, threat: 0.5, horde: 0.45, horde_at: 3, escalate: 5, first: true },
-  hard: { supplies: 4, recruits: 1, dead: 1, cost: 2, clear: [0.85, 8], rivals: 2, truce: 1, threat: 0.6, horde: 0.55, horde_at: 2, escalate: 3, first: true },
+  normal: { supplies: 6, recruits: 2, dead: 1, cost: 1, clear: [0.6, 8], rivals: 0, truce: 1, threat: 0.5, horde: 0.45, horde_at: 3, escalate: 5, first: true },
+  hard: { supplies: 4, recruits: 1, dead: 1, cost: 2, clear: [0.75, 8], rivals: 1, truce: 1, threat: 0.6, horde: 0.55, horde_at: 2, escalate: 3, first: true },
 };
 const cp_diff = (cs) => CP_DIFF[cs.difficulty] || CP_DIFF.normal;
 
@@ -125,7 +171,7 @@ function cp_new(cfg) {
   const cs = {
     v: 1, seed, rng: (seed ^ 0xC0A57) >>> 0 || 1, day: 1, zombies: cfg.zombies, difficulty: cfg.difficulty,
     zones: {}, company: [], next_id: 1, supplies: CP_DIFF[cfg.difficulty].supplies, recruits: CP_DIFF[cfg.difficulty].recruits, rep: { enclave: 0 }, truce: { raiders: 0, military: 0, cult: 0 },
-    threat: null, event: null, op: null, traded: false, log: [], over: null, stats: { battles: 0, won: 0, kills: 0, lost: 0, saved: 0 },
+    threat: null, event: null, op: null, traded: false, log: [], over: null, ai: {}, stats: { battles: 0, won: 0, kills: 0, lost: 0, saved: 0 },
   };
   for (const [id, [owner, dead]] of Object.entries(CP_START)) cs.zones[id] = { owner, dead: owner === null && !CP_ZONES.florida.adj.includes(id) ? Math.min(3, dead + CP_DIFF[cfg.difficulty].dead) : dead, survivors: 0, cache: false };   // next door stays as it was: the rest is worse
   for (const type of ['line', 'shield', 'line', 'scout']) cp_add_squad(cs, type);
@@ -243,12 +289,13 @@ function cp_battle_cfg(cs, op) {
                 company: cs.company.filter((q) => q.men > 0).map((q) => ({ id: q.id, type: q.type, men: q.men, ammo: cp_ammo(q), name: q.name, call: q.call, type_name: CP_TYPES[q.type] })),
                 places: meta.places, refuge_name: meta.refuge, layout: meta.layout };
   const held = (f) => cp_held_by(cs, f).length, left = (f) => Math.max(0, Math.min(2, held(f) - 1));
+  const str = (f) => (cs.ai && cs.ai[f] ? cs.ai[f].str : 0);           // the people a faction gathered while you were busy
   const D = cp_diff(cs), diff = D.rivals;
   if (op.kind === 'clear') Object.assign(cfg, { objective: 'take', rivals: 'none', density: D.clear[0] + 0.3 * z.dead, turns: D.clear[1] });
   // the size of a faction's company follows the territory behind it
-  else if (op.kind === 'assault') Object.assign(cfg, { objective: 'take', rivals: op.by, rival_name: CP_FACTIONS[op.by].name, rival_squads: Math.max(2, Math.min(5, 2 + held(op.by) + diff)), reinforcements: left(op.by), density: 0.4 + 0.2 * z.dead });
+  else if (op.kind === 'assault') Object.assign(cfg, { objective: 'take', rivals: op.by, rival_name: CP_FACTIONS[op.by].name, rival_squads: Math.max(2, Math.min(5, 1 + Math.ceil(held(op.by) / 2) + diff + str(op.by))), reinforcements: left(op.by), density: 0.4 + 0.2 * z.dead });
   else if (op.kind === 'defend' && op.by === 'dead') Object.assign(cfg, { objective: 'hold', turns: 8, density: 0.5 + 0.15 * Math.max(...meta.adj.map((n) => cs.zones[n].dead)) });
-  else if (op.kind === 'defend') Object.assign(cfg, { objective: 'take', rivals: op.by, rival_name: CP_FACTIONS[op.by].name, defend: true, turns: 8, rival_squads: Math.max(2, Math.min(4, held(op.by) + (diff < 0 ? 0 : 1))), reinforcements: Math.min(1, left(op.by)), density: 0.5 });
+  else if (op.kind === 'defend') Object.assign(cfg, { objective: 'take', rivals: op.by, rival_name: CP_FACTIONS[op.by].name, defend: true, turns: 8, rival_squads: Math.max(2, Math.min(5, held(op.by) + (diff < 0 ? 0 : 1) + str(op.by))), reinforcements: Math.min(1, left(op.by)), density: 0.5 });
   else if (op.kind === 'rescue') Object.assign(cfg, { objective: 'rescue', density: 0.5 + 0.3 * z.dead });
   return cfg;
 }
@@ -312,6 +359,7 @@ function cp_finish_battle(cs, b) {
   for (const q of cs.company.filter((x) => x.men <= 0)) cp_log(cs, `${q.name} ya no existe. No volvió nadie.`);
   cs.company = cs.company.filter((q) => q.men > 0);
   const f = op.by && CP_FACTIONS[op.by];
+  if (cs.ai && cs.ai[op.by]) cs.ai[op.by].str = 0;                     // what they had gathered, they threw at you
   let pyrrhic = false;
   if (op.kind === 'clear') {
     if (won) { z.owner = 'you'; z.dead = 0; cp_log(cs, `${name} es tuya.${z.cache ? ' En el arsenal de la policía había munición: ocho suministros.' : ''}`); if (z.cache) { cs.supplies += 8; z.cache = false; } }
@@ -416,23 +464,8 @@ function cp_end_day(cs) {
   }
   // the factions keep their own streets clean, more or less
   for (const id of Object.keys(cs.zones)) { const z = cs.zones[id]; if (z.owner && z.owner !== 'you' && z.dead > 0 && cp_rand(cs) < 0.5) z.dead--; }
-  // the factions move
-  for (const f of CP.HOSTILE) {
-    const held = cp_held_by(cs, f);
-    if (!held.length || cp_rand(cs) > CP_FACTIONS[f].expand) continue;
-    const cand = [...new Set(held.flatMap((id) => CP_ZONES[id].adj))];
-    const open = cand.filter((n) => cs.zones[n].owner === null && cs.zones[n].dead <= 1);
-    const yours = cand.filter((n) => cs.zones[n].owner === 'you');
-    if (yours.length && !cs.threat && cs.truce[f] < cs.day + 1 && (cp_rand(cs) < cp_diff(cs).threat || !open.length)) {
-      const t = cp_pick(cs, yours);
-      cs.threat = { zone: t, by: f };
-      cp_log(cs, `${CP_FACTIONS[f].name} se están juntando para quedarse con ${CP_ZONES[t].name}. Defendela mañana, o la perdés.${t === 'florida' ? ' Si entran a Florida, la saquean.' : ''}`);
-    } else if (open.length) {
-      const t = cp_pick(cs, open);
-      cs.zones[t].owner = f;
-      cp_log(cs, `${CP_FACTIONS[f].name} se metieron en ${CP_ZONES[t].name}.`);
-    }
-  }
+  // the factions move, each after its own plan
+  for (const f of CP.HOSTILE) cp_faction_night(cs, f);
   // a horde building up next door
   if (!cs.threat && !(cs.calm > cs.day)) {
     const exposed = mine.filter((id) => CP_ZONES[id].adj.some((n) => cs.zones[n].dead >= cp_diff(cs).horde_at));
@@ -457,6 +490,66 @@ function cp_end_day(cs) {
   if (cp_check_over(cs)) return;
   // and something happens that asks you to decide
   if (cp_rand(cs) < 0.6) cp_roll_event(cs);
+}
+
+// One faction's night: keep its plan or draw a new one, then act on it.
+function cp_faction_night(cs, f) {
+  cs.ai = cs.ai || {};
+  const held = cp_held_by(cs, f), F = CP_FACTIONS[f], A = CP_AI[f];
+  if (!held.length) return;
+  const me = cs.ai[f] = cs.ai[f] || { plan: null, until: 0, str: 0 };
+  if (!me.plan || cs.day >= me.until || cp_rand(cs) < A.fickle) {
+    const was = me.plan, total = Object.values(A.plans).reduce((x, y) => x + y, 0);
+    let r = cp_rand(cs) * total;
+    for (const [plan, w] of Object.entries(A.plans)) { r -= w; if (r < 0) { me.plan = plan; break; } }
+    me.until = cs.day + A.days[0] + Math.floor(cp_rand(cs) * (A.days[1] - A.days[0] + 1));
+    if (me.plan !== was && cp_mine(cs).some((id) => CP_ZONES[id].adj.some((n) => cs.zones[n].owner === f))) cp_log(cs, CP_RUMOURS[me.plan](F.name));
+  }
+  const cand = [...new Set(held.flatMap((id) => CP_ZONES[id].adj))];
+  const open = cand.filter((n) => cs.zones[n].owner === null && cs.zones[n].dead <= (f === 'cult' ? 2 : 1));   // the cult walks among the dead
+  const yours = cand.filter((n) => cs.zones[n].owner === 'you');
+  const expand = () => {
+    if (!open.length) return false;
+    const t = cp_pick(cs, open);
+    cs.zones[t].owner = f; cp_log(cs, `${F.name} se metieron en ${CP_ZONES[t].name}.`);
+    return true;
+  };
+  const raid = () => {
+    if (!yours.length || cs.threat || cs.truce[f] >= cs.day + 1) return false;
+    const t = cp_pick(cs, yours);
+    cs.threat = { zone: t, by: f };
+    cp_log(cs, `${F.name} se están juntando para quedarse con ${CP_ZONES[t].name}. Defendela mañana, o la perdés.${t === 'florida' ? ' Si entran a Florida, la saquean.' : ''}`);
+    return true;
+  };
+  switch (me.plan) {
+    case 'expand': if (cp_rand(cs) < 0.75 && !expand()) { if (cp_rand(cs) < cp_diff(cs).threat) raid(); } break;
+    case 'raid': if (!(cp_rand(cs) < cp_diff(cs).threat + 0.2 && raid()) && cp_rand(cs) < 0.3) expand(); break;
+    case 'feud': {
+      const foes = cand.filter((n) => cs.zones[n].owner && cs.zones[n].owner !== f && cs.zones[n].owner !== 'you');
+      if (!foes.length || cp_rand(cs) > 0.6) { if (cp_rand(cs) < 0.4) expand(); break; }
+      const t = cp_pick(cs, foes), g = cs.zones[t].owner, G = CP_FACTIONS[g];
+      const p = Math.max(0.25, Math.min(0.75, held.length / (held.length + cp_held_by(cs, g).length) + 0.1 * (me.str - ((cs.ai[g] && cs.ai[g].str) || 0))));
+      if (cp_rand(cs) < p) { cs.zones[t].owner = f; cp_log(cs, `${F.name} le sacaron ${CP_ZONES[t].name} a ${G.name}.`); if (cs.ai[g]) cs.ai[g].str = Math.max(0, cs.ai[g].str - 1); }
+      else { cp_log(cs, `${F.name} atacaron a ${G.name} en ${CP_ZONES[t].name} y los sacaron corriendo.`); me.str = Math.max(0, me.str - 1); }
+      if (g === 'enclave' && cs.zones[t].owner === f) cp_log(cs, `${G.name} perdieron su refugio: ya no hay con quién comerciar ahí.`);
+      break;
+    }
+    case 'loot':
+      if (yours.length && cs.supplies > 0 && cp_rand(cs) < 0.6) { const n = Math.min(cs.supplies, 1 + Math.floor(cp_rand(cs) * 2)); cs.supplies -= n; cp_log(cs, `${F.name} emboscaron una de tus recorridas: se llevaron ${n === 1 ? 'un suministro' : `${n} suministros`}.`); }
+      else if (cp_rand(cs) < 0.4) expand();
+      break;
+    case 'dig':
+      for (const id of held) cs.zones[id].dead = Math.max(0, cs.zones[id].dead - 1);
+      me.str = Math.min(2, me.str + (cp_rand(cs) < 0.5 ? 1 : 0));
+      break;
+    case 'regroup': me.str = Math.min(2, me.str + 1); break;
+    case 'convert': {
+      const near = cand.filter((n) => cs.zones[n].owner !== f && cs.zones[n].dead < 3);
+      if (near.length && cp_rand(cs) < 0.5) { const t = cp_pick(cs, near); cs.zones[t].dead++; cp_log(cs, `${F.name} abrieron las puertas a los muertos en ${CP_ZONES[t].name}.`); }
+      else expand();
+      break;
+    }
+  }
 }
 
 function cp_check_over(cs) {
@@ -588,6 +681,15 @@ function cp_decide(cs, i) {
 // ---------------------------------------------------------------- save
 function cp_store(store) { return store || (typeof localStorage !== 'undefined' ? localStorage : null); }
 function cp_save(cs, store) { store = cp_store(store); if (store) store.setItem(CP.SAVE_KEY, JSON.stringify(cs)); }
-function cp_load(store) { store = cp_store(store); const raw = store && store.getItem(CP.SAVE_KEY); if (!raw) return null; const cs = JSON.parse(raw); return cs && cs.v === 1 ? cs : null; }
+function cp_load(store) {
+  store = cp_store(store);
+  const raw = store && store.getItem(CP.SAVE_KEY);
+  if (!raw) return null;
+  const cs = JSON.parse(raw);
+  if (!cs || cs.v !== 1) return null;
+  for (const [id, [owner, dead]] of Object.entries(CP_START)) if (!cs.zones[id]) cs.zones[id] = { owner, dead: owner === null ? Math.min(3, dead + 1) : dead, survivors: 0, cache: false };   // barrios added since the save
+  cs.ai = cs.ai || {};
+  return cs;
+}
 function cp_has_save(store) { try { const cs = cp_load(store); return !!(cs && !cs.over); } catch (e) { return false; } }
 function cp_delete_save(store) { try { store = cp_store(store); if (store) store.removeItem(CP.SAVE_KEY); } catch (e) { /* ignore */ } }

@@ -229,7 +229,7 @@ function renderStatus() {
   else if (b.bases.length) goal = `Bases ${b.bases.filter((q) => q.owner === 'you').length}–${b.bases.filter((q) => q.owner === 'rival').length}`;
   else { const f = b.civs.filter((q) => q.follow !== null).length; goal = `Out ${b.saved}/${b.civ_total}${f ? ` · ${f} follow` : ''}${b.civ_lost ? ` · ${b.civ_lost} lost` : ''}`; }
   let wave = '';
-  if (b.phase === 'plan' && b.reinf && b.reinf.coming) wave = `A column of ${bt_rival_name(b)} arrives from the north`;
+  if (b.phase === 'plan' && b.reinf && b.reinf.coming) wave = b.reinf.coming > 1 ? `A column of ${bt_rival_name(b)} is on the north road` : `A column of ${bt_rival_name(b)} arrives from the north`;
   else if (b.phase === 'plan' && b.wave) wave = b.wave.inside ? `Next: ${b.wave.words} waking in the buildings` : `Next: ${b.wave.words} from the ${b.wave.sides.join(' and ')}`;
   st.innerHTML = '';
   if (b.cfg.paid_restock) goal += ` · Sum. ${(b.cfg.supplies || 0) - (b.spent || 0)}`;
@@ -310,7 +310,7 @@ function openMenu() {
     el('div', null, 'In the dark you see, and shoot, only five tiles away.'),
     el('div', null, 'Windows let sight and shots through but not people. Someone behind a window is hard to hit. The dead smash them in; a broken window can be climbed or barricaded.'),
     el('div', null, 'Sneak: half speed, and nobody notices the squad until it is close or opens fire. The dead that have not seen you are easier to drop with a head shot, and go down quietly in close combat. Rivals shot from behind (their chevron points where they look) lose heart fast.'),
-    el('div', null, 'Wipe out the rivals and they send a fresh column from the north the next turn, one squad bigger each time: one column on easy, two on normal, three on hard. The amber band on the north edge means it is on its way.'),
+    el('div', null, 'Wipe out the rivals and they send a column from the north with what they had left behind, never more than they started with: half their squads two turns later on easy, three quarters the next turn on normal, all of them on hard. One column on easy, two on normal, three on hard. The amber band on the north edge means it is on its way.'),
     el('div', null, 'In the campaign nothing restocks by itself: a squad inside the refuge or a base you hold can Reabastecer, once a turn, half its ammunition for one supply.'),
     el('div', null, 'Face: tap the side a squad should watch. The arrow at each squad shows it. The rivals see what their men see, and when they spot your men holding a base they send a squad round behind them, sneaking.'),
     el('div', null, 'Scouts that stay still for two seconds in brush or inside a building are set up as snipers: longer range, better aim, and nobody sees them until they are close.'),
