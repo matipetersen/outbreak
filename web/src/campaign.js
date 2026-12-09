@@ -681,6 +681,15 @@ function cp_decide(cs, i) {
 // ---------------------------------------------------------------- save
 function cp_store(store) { return store || (typeof localStorage !== 'undefined' ? localStorage : null); }
 function cp_save(cs, store) { store = cp_store(store); if (store) store.setItem(CP.SAVE_KEY, JSON.stringify(cs)); }
-function cp_load(store) { store = cp_store(store); const raw = store && store.getItem(CP.SAVE_KEY); if (!raw) return null; const cs = JSON.parse(raw); return cs && cs.v === 1 ? cs : null; }
+function cp_load(store) {
+  store = cp_store(store);
+  const raw = store && store.getItem(CP.SAVE_KEY);
+  if (!raw) return null;
+  const cs = JSON.parse(raw);
+  if (!cs || cs.v !== 1) return null;
+  for (const [id, [owner, dead]] of Object.entries(CP_START)) if (!cs.zones[id]) cs.zones[id] = { owner, dead: owner === null ? Math.min(3, dead + 1) : dead, survivors: 0, cache: false };   // barrios added since the save
+  cs.ai = cs.ai || {};
+  return cs;
+}
 function cp_has_save(store) { try { const cs = cp_load(store); return !!(cs && !cs.over); } catch (e) { return false; } }
 function cp_delete_save(store) { try { store = cp_store(store); if (store) store.removeItem(CP.SAVE_KEY); } catch (e) { /* ignore */ } }

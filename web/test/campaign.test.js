@@ -318,4 +318,12 @@ const fakeBattle = (cs, victory, losses = 0) => ({ over: { victory }, kills: 5, 
   cs.ai = { raiders: { plan: 'regroup', until: 9, str: 2 } };
   assert.strictEqual(OB.cp_battle_cfg(cs, { kind: 'assault', zone: 'boulogne', by: 'raiders' }).rival_squads, Math.min(5, base + 2), 'two more squads');
 }
+{ // a campaign saved before the west was on the map loads with the new barrios, and plays on
+  const cs = mk({ seed: 4 }), st = memStore();
+  for (const id of ['carapachay', 'villaadelina', 'ballester', 'sanmiguel', 'dontorcuato', 'benavidez']) delete cs.zones[id];
+  delete cs.ai; OB.cp_save(cs, st);
+  const c = OB.cp_load(st);
+  assert(c.zones.sanmiguel && c.zones.sanmiguel.owner === 'military' && c.zones.carapachay.owner === null);
+  for (let i = 0; i < 4 && !c.over; i++) { if (c.event) OB.cp_decide(c, 0); else OB.cp_choose(c, { kind: 'rest' }); }
+}
 console.log('campaign tests passed');
