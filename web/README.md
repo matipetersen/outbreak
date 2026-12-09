@@ -119,10 +119,11 @@ the generated maps.
 Engine: `src/campaign.js` (pure and deterministic like a battle, saved under `outbreak.campaign.v1`); front-end:
 `src/campaign_ui.js`; tests: `test/campaign.test.js`.
 
-* **The map**: fourteen districts linked as their real neighbours are (Olivos, Florida, Villa Martelli, Munro, Martínez,
-  San Isidro, Boulogne, San Fernando, Tigre, General Pacheco, Campo de Mayo, Nordelta, Escobar, Pilar), the river and the
-  Delta to the east. You start in Florida with four squads named for barrios of Vicente López. Los Segadores hold Boulogne and
-  General Pacheco on the Panamericana, los Milicos (the Fuerza de Tareas Conjunta) Campo de Mayo and Pilar, los Renacidos the
+* **The map**: twenty districts linked as their real neighbours are, closely enough to play (Olivos, Florida, Villa
+  Martelli, Munro, Martínez, San Isidro, Boulogne, San Fernando, Tigre, General Pacheco, Campo de Mayo, Nordelta, Escobar,
+  Pilar, and to the west Carapachay, Villa Adelina, Villa Ballester, San Miguel, Don Torcuato and Benavídez), the river and
+  the Delta to the east. You start in Florida with four squads named for barrios of Vicente López. Los Segadores hold Boulogne and
+  General Pacheco on the Panamericana, los Milicos (the Fuerza de Tareas Conjunta) Campo de Mayo, Pilar and San Miguel, los Renacidos the
   cathedral in San Isidro; los del Unicenter in Martínez trade, and join you once their goodwill reaches four.
 * **A day**: one operation on a district next to yours, fought as a battle with the district's own places as its buildings:
   *clear* it of the dead (Take the town with no rivals), *assault* a faction (their company and their reinforcements grow with
@@ -132,8 +133,13 @@ Engine: `src/campaign.js` (pure and deterministic like a battle, saved under `ou
 * **The company persists**: the men a squad loses stay lost. Recruits fill the gaps; a new squad costs a recruit a man and
   supplies; machine-gun teams need the armoury at Campo de Mayo. Pacheco (the Ford plant) is a depot, San Fernando's hospital
   gives recruits.
-* **The night**: districts pay, the dead spread from the worst districts (and can overrun a faction's), the factions take
-  empty districts or mass against yours; a threat nobody answers is a district lost. Then an encounter asks you to decide:
+* **The night**: districts pay, the dead spread from the worst districts (and can overrun a faction's), and each faction
+  acts on its plan (`CP_AI`): a plan drawn at random from what the faction is like, kept for a few days (Segadores one or
+  two and fickle, Milicos three or four and steady, Renacidos in between), with a rumour when one that borders you changes
+  it. *Expand* into an empty barrio (the Renacidos also into infested ones), *raid* one of yours, *feud* with another faction
+  for a barrio (the Unicenter can fall), *loot* your supply runs (Segadores), *dig in* (clean their streets, maybe gather
+  people), *regroup* (gather people: a squad more, up to two, the next time you meet them, shown on their districts; spent in
+  that fight), *convert* (the Renacidos let the dead into a neighbour's streets). A threat nobody answers is a district lost. Then an encounter asks you to decide:
   refugees off the Mitre tracks, a Task Force truce for one of your districts, the Reapers' toll on the Panamericana, the
   Reborn's preachers, medicine for the Unicenter, a horde coming down Libertador that you can meet, block or lead into a
   rival's district, a signal from a rooftop, deserters, a police armoury. Each choice moves something on the map.
@@ -156,7 +162,7 @@ Engine: `src/campaign.js` (pure and deterministic like a battle, saved under `ou
 * **Restocking in the field is paid and optional**: in a campaign battle nothing restocks by itself. A squad inside the
   refuge or a base you hold can *Reabastecer* during the plan phase, once a turn: half its ammunition for one of the
   campaign's supplies (what is left after the day's cost travels with the battle, and what you spend is taken off after it).
-* **The end**: eight districts, or five once the Segadores, the Milicos and the Renacidos hold nothing, wins. Florida
+* **The end**: ten districts, or five once the Segadores, the Milicos and the Renacidos hold nothing, wins. Florida
   overrun (three scars), or the whole company gone with fewer than four recruits to raise another, loses.
 
 ## Touch controls
