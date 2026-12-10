@@ -271,7 +271,7 @@ function cp_ops(cs) {
   if (cs.over || cs.event || cs.op) return [];
   const ops = [];
   if (cs.threat) {
-    ops.push({ kind: 'defend', zone: cs.threat.zone, by: cs.threat.by });
+    ops.push({ kind: 'defend', zone: cs.threat.zone, by: cs.threat.by, finale: !!cs.threat.finale });
     if (cs.threat.zone !== 'florida') ops.push({ kind: 'abandon', zone: cs.threat.zone, by: cs.threat.by });
   }
   for (const id of cp_frontier(cs)) {
@@ -295,10 +295,11 @@ function cp_op_words_base(cs, op) {
   switch (op.kind) {
     case 'clear': return { title: `Limpiar ${z.name}`, sub: `Recuperar cuatro edificios de los muertos (${['casi ninguno', 'unos pocos', 'muchos', 'una marea'][cs.zones[op.zone].dead]}).${cs.zones[op.zone].cache ? ' Ahí adentro hay un arsenal de la policía.' : ''}` };
     case 'assault': return { title: `Atacar ${z.name}`, sub: `Sacársela a ${f.name}. Tienen ${cp_held_by(cs, op.by).length} barrios: cuantos más tienen, más gente mandan.` };
-    case 'defend': return { title: `Defender ${z.name}`, sub: op.by === 'dead' ? 'Viene una horda. Aguantá el refugio toda la noche.' : `${f.name} vienen a buscarla. Quedate con más edificios que ellos.` };
+    case 'defend': if (op.finale) return { title: 'La última noche', sub: 'Lo que viene de Capital llega hoy a Florida. Aguantá el gimnasio hasta el amanecer y la zona norte es tuya. Si no, la marea pasa de largo arrasando barrios, y vuelve.' };
+      return { title: `Defender ${z.name}`, sub: op.by === 'dead' ? 'Viene una horda. Aguantá el refugio toda la noche.' : `${f.name} vienen a buscarla. Quedate con más edificios que ellos.` };
     case 'abandon': return { title: `Abandonar ${z.name}`, sub: 'Sacás a todos. Perdés el barrio, salvás a la compañía. No gasta el día.' };
     case 'rescue': return { title: `Rescate en ${z.name}`, sub: 'Hay gente encerrada en tres casas. Cada uno que saques es un recluta.' };
-    case 'fortify': { const lv = (cs.zones[op.zone].fort || 0) + 1; return { title: `Fortificar ${z.name}`, sub: `Tapiar puertas y ventanas del ${z.refuge.toLowerCase()} y sus alrededores (nivel ${lv}/${CP_FORT.max}): en la próxima defensa arrancás con ${2 * lv} barricadas puestas y más materiales, y a los que vienen a buscarla les cuesta más decidirse. ${CP_FORT.supplies} suministros y ${CP_FORT.recruits} recluta. No gasta el día.` }; }
+    case 'fortify': { const lv = (cs.zones[op.zone].fort || 0) + 1; return { title: `Fortificar ${z.name}`, sub: `${lv === 1 ? `Tapiar las ventanas del ${z.refuge.toLowerCase()}: los muertos tienen que entrar por las puertas, donde los esperás` : 'Tapiar también dos puertas, con tablones más gruesos'} (nivel ${lv}/${CP_FORT.max}). En la próxima defensa arrancás así, con ${2 * lv} barricadas más para poner, y a los que vienen a buscarla les cuesta más decidirse. ${CP_FORT.supplies} suministros y ${CP_FORT.recruits} recluta. No gasta el día.` }; }
     case 'trade': return { title: `Comerciar con ${CP_FACTIONS.enclave.name}`, sub: 'Tres suministros a cambio de su buena voluntad. No gasta el día.' };
     case 'rest': return { title: 'Descansar', sub: `Hoy no se pelea: dos reclutas más, y los heridos vuelven todos de la enfermería.${cs.zones.florida.dead ? ' En Florida limpian un nivel de muertos.' : ''}` };
     default: return { title: op.kind, sub: '' };
@@ -321,6 +322,7 @@ function cp_battle_cfg(cs, op) {
   if (op.kind === 'clear') Object.assign(cfg, { objective: 'take', rivals: 'none', density: D.clear[0] + 0.3 * z.dead, turns: D.clear[1] });
   // the size of a faction's company follows the territory behind it
   else if (op.kind === 'assault') Object.assign(cfg, { objective: 'take', rivals: op.by, rival_name: CP_FACTIONS[op.by].name, rival_squads: Math.max(2, Math.min(5, 1 + Math.ceil(held(op.by) / 2) + diff + str(op.by))), reinforcements: left(op.by), density: 0.4 + 0.2 * z.dead });
+  else if (op.kind === 'defend' && op.finale) Object.assign(cfg, { objective: 'hold', turns: 10, finale: true, density: CP_FINALE.density[cs.difficulty] });
   else if (op.kind === 'defend' && op.by === 'dead') Object.assign(cfg, { objective: 'hold', turns: 8, density: 0.5 + 0.15 * Math.max(...meta.adj.map((n) => cs.zones[n].dead)) });
   else if (op.kind === 'defend') Object.assign(cfg, { objective: 'take', rivals: op.by, rival_name: CP_FACTIONS[op.by].name, defend: true, turns: 8, rival_squads: Math.max(2, Math.min(5, held(op.by) + (diff < 0 ? 0 : 1) + str(op.by))), reinforcements: Math.min(1, left(op.by)), density: 0.5 });
   else if (op.kind === 'rescue') Object.assign(cfg, { objective: 'rescue', density: 0.5 + 0.3 * z.dead });
@@ -352,7 +354,7 @@ function cp_choose(cs, op) {
   if (op.kind === 'fortify') {
     if (cs.supplies < CP_FORT.supplies || cs.recruits < CP_FORT.recruits) return { error: `Hacen falta ${CP_FORT.supplies} suministros y ${CP_FORT.recruits} recluta.` };
     cs.supplies -= CP_FORT.supplies; cs.recruits -= CP_FORT.recruits; z.fort = (z.fort || 0) + 1; cs.fortified = true;
-    cp_log(cs, `${CP_ZONES[op.zone].name} está más firme: ${z.fort === 1 ? 'tapiaron las puertas del ' + CP_ZONES[op.zone].refuge.toLowerCase() : 'muros, troneras y una guardia fija'}.`);
+    cp_log(cs, `${CP_ZONES[op.zone].name} está más firme: ${z.fort === 1 ? 'tapiaron las ventanas del ' + CP_ZONES[op.zone].refuge.toLowerCase() : 'muros, troneras y una guardia fija'}.`);
     return { done: true };
   }
   if (op.kind === 'rest') {
@@ -421,7 +423,8 @@ function cp_finish_battle(cs, b) {
     cs.threat = null;
     if (op.by !== 'dead') cs.truce[op.by] = Math.max(cs.truce[op.by], cs.day + cp_diff(cs).truce);
     else cs.calm = cs.day + 2;                                           // a horde spent: two quiet nights before the next    // win or lose, they need days to come again
-    if (won && op.by === 'dead') pyrrhic = cp_held_refuge(cs, op.zone, b) === 'barely';
+    if (op.finale) { if (won) { cs.finale_won = true; cp_held_refuge(cs, op.zone, b); } else cp_finale_lost(cs); }
+    else if (won && op.by === 'dead') pyrrhic = cp_held_refuge(cs, op.zone, b) === 'barely';
     else if (won) cp_log(cs, `${name} aguantó.`);
     else cp_lose_zone(cs, op.zone, op.by);
   } else if (op.kind === 'rescue') {
@@ -532,6 +535,14 @@ function cp_end_day(cs) {
     cp_log(cs, 'El brote empeora: en los barrios de nadie hay cada vez más muertos.');
   }
   if (cp_check_over(cs)) return;
+  // the story: what is coming from Capital, and when it gets here
+  const story = cp_story_due(cs);
+  if (story) { cs.story = (cs.story || []).concat(story); cs.event = { id: 'story', data: { n: story } }; return; }
+  if (cp_mine(cs).length >= CP.WIN_ZONES && !cs.threat && !cs.finale_won) {
+    cs.threat = { zone: 'florida', by: 'dead', finale: true };
+    cp_log(cs, (cs.finale_tries ? 'Vuelve la marea de Capital. ' : '') + 'Lo que rompió la General Paz llega esta noche a Florida. Es la última noche: si el gimnasio aguanta, la zona norte es tuya.');
+    return;
+  }
   // and something happens that asks you to decide
   if (cp_rand(cs) < 0.6) cp_roll_event(cs);
 }
@@ -614,12 +625,40 @@ function cp_faction_night(cs, f) {
   }
 }
 
+// ---------------------------------------------------------------- the story
+// Three moments on the way to ten barrios, told by what you hold: Capital goes silent, a deserter says what is behind the
+// General Paz, and the General Paz falls. At ten, it comes up Av. Maipú for Florida: the last night (see cp_end_day).
+const CP_STORY = [3, 6, 8];
+const CP_FINALE = { density: { easy: 0.85, normal: 0.75, hard: 0.6 } };   // ten turns of it: a passive company of five wins about two nights in three on normal, under half on hard
+function cp_story_due(cs) {
+  const mine = cp_mine(cs).length, seen = cs.story || [];
+  return CP_STORY.find((n) => mine >= n && !seen.includes(n)) || null;
+}
+const CP_STORY_TEXT = {
+  3: 'A la noche, la radio del gimnasio agarra una frecuencia militar. Una voz cansada, en loop: "Capital está perdida. Se cierra la General Paz. Repito: se cierra la General Paz." Después, estática. Los que estaban escuchando te miran a vos.',
+  6: 'Un desertor de los Milicos cruza Av. Maipú con las manos en alto. Dice que la General Paz no es un muro, son contenedores y alambre, y que del otro lado hay más muertos que gente hubo nunca en Capital. "Cuando ceda, suben por Maipú y por la Panamericana. Y lo primero que encuentran es Florida."',
+  8: 'Esta madrugada se vio el humo desde el puente de la estación: cayó la General Paz. Los perros no paran de ladrar para el sur. Tenés días, no semanas. Cuando seas dueño de diez barrios ya no va a haber dónde más esconderse: va a venir por Florida.',
+};
+function cp_finale_lost(cs) {
+  // the tide went past the gym and through the barrios behind it; it will gather and come again
+  cs.finale_tries = (cs.finale_tries || 0) + 1;
+  const fl = cs.zones.florida; fl.dead = Math.min(2, fl.dead + 1);
+  const lost = [];
+  for (let i = 0; i < 2; i++) {
+    const c = cp_mine(cs).filter((id) => id !== 'florida');
+    if (!c.length) break;
+    const id = cp_pick(cs, c); cs.zones[id].owner = null; cs.zones[id].dead = 3; cs.zones[id].fort = 0; lost.push(CP_ZONES[id].name);
+  }
+  cs.supplies = Math.floor(cs.supplies / 2);
+  cp_log(cs, `Florida no aguantó la marea, pero tampoco se la quedó: los muertos pasaron de largo, arrasando ${lost.join(' y ') || 'lo que encontraron'}. Se perdió la mitad de los suministros y Florida quedó marcada (${fl.dead}/3). La marea se dispersa y se vuelve a juntar: cuando tengas de nuevo ${CP.WIN_ZONES} barrios, vuelve.`);
+}
+
 function cp_check_over(cs) {
   if (cs.over) return true;
   const mine = cp_mine(cs).length, hostiles = CP.HOSTILE.filter((f) => cp_held_by(cs, f).length);
   if (cs.zones.florida.owner !== 'you' || cs.zones.florida.dead >= 3) cs.over = { victory: false, title: 'Cayó Florida', text: 'El gimnasio, la estación, la gente que confió en vos. Sin Florida no hay adónde volver.' };
   else if (!cs.company.some((q) => q.men > 0) && cs.recruits < 4) cs.over = { victory: false, title: 'No queda nadie', text: 'La compañía ya no existe, y no hay gente para armar otra.' };
-  else if (mine >= CP.WIN_ZONES) cs.over = { victory: true, title: 'Zona Norte', text: `${mine} barrios te responden, del río a la Panamericana. No es el mundo que era, pero es tuyo.` };
+  else if (cs.finale_won) cs.over = { victory: true, title: 'Zona Norte', text: `Amaneció, y Florida seguía en pie. Lo que subió de Capital se rompió contra el gimnasio y se desparramó por las vías. ${mine} barrios te responden, del río a la Panamericana. No es el mundo que era, pero es tuyo.` };
   else if (!hostiles.length && mine >= 5) cs.over = { victory: true, title: 'No queda contra quién pelear', text: 'Los Segadores, los Milicos y los Renacidos ya no están. Quedan vos, el río y los muertos.' };
   if (cs.over) cs.over.summary = cp_summary(cs);
   return !!cs.over;
@@ -634,6 +673,18 @@ function cp_summary(cs) {
 // ---------------------------------------------------------------- encounters: decisions that move the map
 // Each returns its data when it can happen now (or null), a text, and choices; a choice changes the state and says what happened.
 const CP_EVENTS = [
+  { id: 'story', when: () => null,                                     // never drawn: cp_end_day puts it up at 3, 6 and 8 barrios
+    text: (cs, d) => CP_STORY_TEXT[d.n],
+    choices: (cs, d) => d.n === 3 ? [
+      { label: 'Contarle a todos', sub: '+3 reclutas: los que dudaban saben que es ahora o nunca.', go: (cs) => { cs.recruits += 3; return 'Se lo decís en el patio del gimnasio. Nadie llora. A la mañana hay tres más haciendo fila para un fusil.'; } },
+      { label: 'Callártelo', sub: '+3 suministros: nadie se pone a acaparar.', go: (cs) => { cs.supplies += 3; return 'Apagás la radio. El súper sigue abierto, la gente sigue haciendo cola. Vos ya no dormís igual.'; } },
+    ] : d.n === 6 ? [
+      { label: 'Que te muestre por dónde', sub: 'Florida queda fortificada un nivel más.', go: (cs) => { const z = cs.zones.florida; z.fort = Math.min(CP_FORT.max, (z.fort || 0) + 1); return `Con sus planos tapian las bocacalles que dan a Maipú. Florida está fortificada (nivel ${z.fort}/${CP_FORT.max}).`; } },
+      { label: 'Que se sume', sub: '+2 reclutas, y sabe tirar.', go: (cs) => { cs.recruits += 2; return 'Se queda, y trae a su compañero, que estaba esperando del otro lado de la vía.'; } },
+    ] : [
+      { label: 'Juntar a todos en Florida', sub: '+4 reclutas: los barrios mandan gente.', go: (cs) => { cs.recruits += 4; return 'De cada barrio que te responde baja gente a Florida con lo que tiene. Cuatro se quedan para pelear.'; } },
+      { label: 'Vaciar los depósitos', sub: '+5 suministros.', go: (cs) => { cs.supplies += 5; return 'Todo lo que había guardado en los barrios va para el gimnasio. Si no aguanta Florida, de qué te sirve.'; } },
+    ] },
   { id: 'refugees', when: (cs) => ({}),
     text: () => 'A la noche llegó caminando por las vías del Mitre un grupo desde Capital. Cuarenta personas, con chicos, y nadie les revisó si tienen mordidas.',
     choices: (cs) => [

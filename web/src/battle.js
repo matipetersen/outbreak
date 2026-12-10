@@ -148,7 +148,7 @@ function bt_sealed(b, k) { return (b.houses || []).some((h) => !h.open && bt_idx
 function bt_cost(b, k, who) {
   const t = b.tiles[k];
   if (t === BTILE.WALL || t === BTILE.TREE || t === BTILE.WATER) return Infinity;
-  if (bt_has_barricade(b, k)) return who === 'z' ? 14 : bt_sealed(b, k) ? Infinity : 4;   // the living climb over, slowly; the dead have to break it
+  if (bt_has_barricade(b, k)) return who === 'z' ? 14 : bt_sealed(b, k) || t === BTILE.WINDOW ? Infinity : 4;   // the living climb over, slowly (not through a boarded window); the dead have to break it
   if (t === BTILE.WINDOW) return who === 'z' ? 10 : Infinity;
   if (t === BTILE.BROKEN) return who === 'h' ? 3 : 2;               // climbing through what is left of it
   if (t === BTILE.FENCE) return who === 'h' ? 3 : (b.swarm ? 2.5 : Infinity);
@@ -458,7 +458,7 @@ function bt_new(cfg) {
     cfg.forces = cfg.company.map((q) => q.type);
   }
   if (cfg.objective === 'take') cfg.rivals = cfg.rivals || 'raiders';
-  if (cfg.forces) { const err = bt_forces_error(cfg.forces); if (err) throw new Error(err); cfg.forces = cfg.forces.slice(); }
+  if (cfg.forces && !cfg.company) { const err = bt_forces_error(cfg.forces); if (err) throw new Error(err); cfg.forces = cfg.forces.slice(); }
   const seed = cfg.seed !== null && cfg.seed !== undefined ? cfg.seed >>> 0 : Math.floor(Math.random() * 1073741824);
   const obj = BT_OBJECTIVES[cfg.objective], prof = CONTENT.presets[cfg.zombies];
   const b = {
@@ -478,6 +478,7 @@ function bt_new(cfg) {
   bt_plan_wave(b);
   b.report = [bt_opening_line(b)];
   if (b.cfg.locals && b.cfg.locals.en) b.report.push(b.cfg.locals.en);
+  if (b.cfg.finale) b.report.push('The last night. What broke through from the city is coming up the avenue for this place, all of it. There is no next district to fall back to: hold until dawn.');
   return b;
 }
 
@@ -507,17 +508,20 @@ function bt_make_squad(b, type, side, spot, name, call, nextName) {
   return s;
 }
 
-// A district you fortified in the campaign: the doors of the refuge (or of the bases you defend) are already barricaded,
-// two for every level, stronger the higher it is, and there are more materials to hand.
+// A district you fortified in the campaign: the refuge (or the bases you defend) starts boarded up, stronger the higher
+// the level, and there are more materials to hand.
 function bt_fortify(b, level) {
+  // level 1 boards up every window, so the dead come at the doors, where you shoot; level 2 also two doors of each building
   const rooms = b.refuge ? [b.refuge] : b.cfg.defend ? b.bases : [];
-  const doors = [];
-  for (const r of rooms) for (let y = r.y0 - 1; y <= r.y1 + 1; y++) for (let x = r.x0 - 1; x <= r.x1 + 1; x++) {
-    if (!bt_in(b, x, y) || b.tiles[bt_idx(b, x, y)] !== BTILE.DOOR) continue;
-    if (b.men.some((m) => Math.floor(m.x) === x && Math.floor(m.y) === y)) continue;
-    doors.push(bt_idx(b, x, y));
+  for (const r of rooms) {
+    const wins = [], doors = [];
+    for (let y = r.y0 - 1; y <= r.y1 + 1; y++) for (let x = r.x0 - 1; x <= r.x1 + 1; x++) {
+      if (!bt_in(b, x, y) || b.men.some((m) => Math.floor(m.x) === x && Math.floor(m.y) === y)) continue;
+      const t = b.tiles[bt_idx(b, x, y)];
+      if (t === BTILE.WINDOW) wins.push(bt_idx(b, x, y)); else if (t === BTILE.DOOR) doors.push(bt_idx(b, x, y));
+    }
+    for (const k of wins.concat(level >= 2 ? doors.slice(0, 2) : [])) b.barricades[k] = 70 + 30 * level;
   }
-  for (const k of doors.slice(0, 2 * level)) b.barricades[k] = 70 + 30 * level;
   b.barricades_left += 2 * level;
   bt_invalidate(b);
 }
@@ -1394,7 +1398,7 @@ function bt_zeds_step(b, grid, fx) {
         const nx = bt_descend(b, f, z.x, z.y, 'z');
         if (nx) {
           const nk = bt_idx(b, nx[0], nx[1]);
-          if (b.tiles[nk] === BTILE.WINDOW) {                            // smash the window in
+          if (b.tiles[nk] === BTILE.WINDOW && !bt_has_barricade(b, nk)) {   // smash the window in (boards first, if it has them)
             if (z.cd <= 0) {
               z.cd = 1;
               b.windows[nk] = (b.windows[nk] === undefined ? 25 : b.windows[nk]) - (sp.flags.includes('breaker') ? 16 : 4) * (prof.swarm ? 2 : 1);

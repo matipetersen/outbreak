@@ -148,8 +148,10 @@ Engine: `src/campaign.js` (pure and deterministic like a battle, saved under `ou
   come back to their squad in two days (one with San Fernando's hospital), or at once on a rest day; a squad that is gone
   sends them to the recruits.
 * **Fortifying** a district you hold (`CP_FORT`: three supplies and a recruit, two levels, one a day, does not take the day):
-  the next defence there starts with two doors of the refuge or the bases barricaded for every level, stronger the higher,
-  and two more barricades to build; a faction picking one of your districts to come for passes over a fortified one more
+  the next defence there starts with every window of the refuge (or the bases) boarded up at level one, so the dead come
+  at the doors where you shoot, and two doors as well at level two, stronger the higher, with two more barricades to build
+  per level. A boarded window does not let the living through either (the dead break the boards, then the glass). Measured
+  with a passive bot on the last night: normal 8/12 unfortified, 11/12 at level two; hard 5/12 and 9/12; a faction picking one of your districts to come for passes over a fortified one more
   often. The dead do not care. A district lost loses its walls.
 * **The night**: districts pay, the dead spread from the worst districts (and can overrun a faction's), and each faction
   acts on its plan (`CP_AI`): a plan drawn at random from what the faction is like, kept for a few days (Segadores one or
@@ -180,8 +182,19 @@ Engine: `src/campaign.js` (pure and deterministic like a battle, saved under `ou
 * **Restocking in the field is paid and optional**: in a campaign battle nothing restocks by itself. A squad inside the
   refuge or a base you hold can *Reabastecer* during the plan phase, once a turn: half its ammunition for one of the
   campaign's supplies (what is left after the day's cost travels with the battle, and what you spend is taken off after it).
-* **The end**: ten districts, or five once the Segadores, the Milicos and the Renacidos hold nothing, wins. Florida
-  overrun (three scars), or the whole company gone with fewer than four recruits to raise another, loses.
+* **The story** (`CP_STORY`): at three, six and eight districts the night brings a chapter instead of an encounter, each with
+  a choice: the radio says Capital is lost and the General Paz is closing (tell everyone: +3 recruits, or keep it quiet: +3
+  supplies); a deserter says what is behind it (Florida fortified a level, or +2 recruits); the General Paz falls (+4
+  recruits or +5 supplies).
+* **The last night** (`CP_FINALE`): ten districts no longer win by themselves. The next night it comes up Av. Maipú for
+  Florida: a ten-turn hold at density 0.85 / 0.75 / 0.6 (easy / normal / hard, on top of the difficulty's own numbers),
+  with whatever fortification Florida has. Hold it and the campaign is won. Lose it and the tide goes past the gym:
+  two of your other districts fall to the dead, half the supplies go, Florida takes a scar, and it comes again once you
+  hold ten. Left unanswered, Florida is sacked like any undefended threat.
+* **The end**: the last night held, or five districts once the Segadores, the Milicos and the Renacidos hold nothing, wins.
+  Florida overrun (three scars), or the whole company gone with fewer than four recruits to raise another, loses.
+* **Campaign companies** are not held to the skirmish points budget: five squads of any kind take the field (a fifth
+  line squad used to put a company over 13 points and the battle refused to start).
 
 ## Touch controls
 

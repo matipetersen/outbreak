@@ -136,7 +136,7 @@ function renderPanel(p) {
   if (CP.HOSTILE.includes(owner) && cs.ai && cs.ai[owner] && cs.ai[owner].str) notes.push(`Juntaron gente: la próxima vez que los enfrentes traen ${cs.ai[owner].str === 1 ? 'una escuadra' : `${cs.ai[owner].str} escuadras`} más.`);
   if (st.survivors > 0) notes.push(`Hay sobrevivientes haciendo señas: ${st.survivors === 1 ? 'queda un día' : `quedan ${st.survivors} días`} para llegar.`);
   if (st.cache) notes.push('Por acá hay un arsenal de la policía.');
-  if (owner === 'you' && st.fort) notes.push(`Fortificada (nivel ${st.fort}/${CP_FORT.max}): en una defensa arrancás con ${2 * st.fort} barricadas puestas, y las facciones lo piensan dos veces antes de venir.`);
+  if (owner === 'you' && st.fort) notes.push(`Fortificada (nivel ${st.fort}/${CP_FORT.max}): en una defensa arrancás con ${st.fort === 1 ? 'las ventanas tapiadas' : 'ventanas y dos puertas tapiadas'} y ${2 * st.fort} barricadas más para poner, y las facciones lo piensan dos veces antes de venir.`);
   if (notes.length) p.append(el('div', 'cp-notes', notes.map((n) => el('div', null, n))));
   // what can be done here today, and what can be done anywhere
   const ops = cp_ops(cs), here = ops.filter((o) => o.zone === sel), always = ops.filter((o) => !o.zone);
@@ -254,9 +254,9 @@ function menu() {
       el('div', null, 'Cada noche tus barrios producen, los muertos se expanden y las facciones se mueven. Una amenaza que nadie atiende es un barrio perdido.'),
       el('div', null, 'Las escuadras ganan experiencia con cada baja y cada pelea de la que vuelven: Verdes, Fogueados (★), Veteranos (★★), Curtidos (★★★). Cada rango tira y pega mejor y aguanta más; los reclutas nuevos la diluyen.'),
       el('div', null, 'De los que caen, algunos solo están heridos (la mitad si ganaste el campo, menos si no): vuelven en dos días, en uno con el hospital de San Fernando, o enseguida si descansás.'),
-      el('div', null, 'Fortificar un barrio tuyo (cuadraditos blancos en el mapa) no gasta el día: en la próxima defensa arrancás con barricadas puestas, y las facciones lo piensan dos veces antes de ir.'),
+      el('div', null, 'Fortificar un barrio tuyo (cuadraditos blancos en el mapa) no gasta el día: en la próxima defensa arrancás con las ventanas tapiadas (y con dos puertas, en el nivel 2), y las facciones lo piensan dos veces antes de ir.'),
       el('div', null, 'El clima del día se ve arriba: la lluvia tapa el ruido (los muertos oyen menos) pero se tira peor; con niebla nadie ve lejos, ni vos ni ellos.'),
-      el('div', null, 'Ganás con diez barrios, o con cinco cuando los Segadores, los Milicos y los Renacidos se queden sin nada.'),
+      el('div', null, 'Con diez barrios llega la última noche: lo que rompió la General Paz sube por Maipú hasta Florida. Si el gimnasio aguanta hasta el amanecer, ganaste; si no, la marea arrasa dos barrios y vuelve cuando tengas diez otra vez. También ganás con cinco barrios si los Segadores, los Milicos y los Renacidos se quedan sin nada.'),
       el('div', null, 'Las batallas se pelean en un plano de cada barrio. La pantalla de batalla está en inglés.'),
     ]));
     const m = el('div', 'menu');

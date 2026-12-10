@@ -126,8 +126,39 @@ const fakeBattle = (cs, victory, losses = 0) => ({ over: { victory }, kills: 5, 
   assert(cs.supplies > s0 && cs.recruits >= r0 + 3);
   const w = mk({});
   for (const id of ['olivos', 'munro', 'martelli', 'martinez', 'boulogne', 'sanisidro', 'tigre', 'carapachay', 'villaadelina']) w.zones[id].owner = 'you';
+  w.story = [3, 6, 8]; w.day = 4;
   OB.cp_choose(w, { kind: 'rest' });
-  assert(w.over && w.over.victory && w.over.title === 'Zona Norte', 'ten districts');
+  assert(!w.over && w.threat && w.threat.finale && w.threat.zone === 'florida', 'ten districts bring the last night to Florida');
+  const fo = OB.cp_ops(w).filter((o) => o.zone === 'florida' && o.kind === 'defend');
+  assert(fo.length === 1 && fo[0].finale && OB.cp_op_words(w, fo[0]).title === 'La última noche');
+  const lose = JSON.parse(JSON.stringify(w)), cfg = OB.cp_choose(w, fo[0]).battle;
+  assert(cfg.finale && cfg.objective === 'hold' && cfg.turns === 10);
+  assert(OB.bt_new(cfg).report.some((l) => /last night/.test(l)));
+  OB.cp_finish_battle(w, fakeBattle(w, true));
+  assert(w.over && w.over.victory && w.over.title === 'Zona Norte', 'the last night held: the zona norte is yours');
+  // lost: the tide goes past Florida through two barrios, and comes back when there are ten again
+  OB.cp_choose(lose, OB.cp_ops(lose).find((o) => o.finale));
+  OB.cp_finish_battle(lose, fakeBattle(lose, false, 2));
+  assert(!lose.over && OB.cp_mine(lose).length === 8 && lose.zones.florida.owner === 'you' && lose.finale_tries === 1, 'a lost last night costs two barrios, not the campaign');
+  assert(!(lose.threat && lose.threat.finale));
+}
+{ // the story: at three, six and eight barrios, something about what is coming, and a choice
+  const cs = mk({ seed: 3 });
+  cs.zones.olivos.owner = 'you'; cs.zones.munro.owner = 'you';
+  OB.cp_choose(cs, { kind: 'rest' });
+  assert(cs.event && cs.event.id === 'story' && cs.event.data.n === 3, 'three barrios: the radio');
+  const v = OB.cp_event_view(cs);
+  assert(/General Paz/.test(v.text) && v.choices.length === 2);
+  const r0 = cs.recruits; OB.cp_decide(cs, 0);
+  assert(cs.recruits === r0 + 3 && !cs.event);
+  for (let i = 0; i < 4 && !cs.over; i++) { if (cs.event) assert(cs.event.id !== 'story' || cs.event.data.n !== 3, 'told once'), OB.cp_decide(cs, 0); else OB.cp_choose(cs, { kind: 'rest' }); }
+  const six = mk({ seed: 4 });
+  for (const id of ['olivos', 'munro', 'martelli', 'carapachay', 'villaadelina']) six.zones[id].owner = 'you';
+  six.story = [3];
+  OB.cp_choose(six, { kind: 'rest' });
+  assert(six.event && six.event.data.n === 6);
+  OB.cp_decide(six, 0);
+  assert(six.zones.florida.fort === 1, 'the deserter shows where to wall Florida');
 }
 { // deterministic, and a save goes on as if it had not been saved
   const run = (cs) => { for (let i = 0; i < 6 && !cs.over; i++) { if (cs.event) OB.cp_decide(cs, 0); else OB.cp_choose(cs, { kind: 'rest' }); } return cs; };
@@ -357,7 +388,7 @@ const fakeBattle = (cs, victory, losses = 0) => ({ over: { victory }, kills: 5, 
   const before = lq.men; OB.cp_choose(l, { kind: 'rest' });
   assert(!l.wounded.length && lq.men === before + 1, 'a rest day gets everyone on their feet');
 }
-{ // fortifying: a district you hold, two levels, does not take the day; the next defence starts with doors barricaded
+{ // fortifying: a district you hold, two levels, does not take the day; the next defence starts boarded up
   const cs = mk({}); cs.supplies = 10; cs.recruits = 4;
   assert(OB.cp_ops(cs).some((o) => o.kind === 'fortify' && o.zone === 'florida'));
   const day = cs.day;
@@ -367,7 +398,11 @@ const fakeBattle = (cs, victory, losses = 0) => ({ over: { victory }, kills: 5, 
   const cfg = OB.cp_choose(cs, { kind: 'defend', zone: 'florida' }).battle;
   assert.strictEqual(cfg.fort, 1);
   const b = OB.bt_new(cfg), plain = OB.bt_new(Object.assign({}, cfg, { fort: 0 }));
-  assert(Object.keys(b.barricades).length === 2 && b.barricades_left === plain.barricades_left + 2, 'two doors walled up, two more to build');
+  const boarded = Object.keys(b.barricades).map(Number);
+  assert(boarded.length >= 1 && boarded.every((k) => b.tiles[k] === OB.BTILE.WINDOW) && b.barricades_left === plain.barricades_left + 2, 'the windows boarded up, two more barricades to build');
+  assert(boarded.every((k) => OB.bt_cost(b, k, 'h') === Infinity && OB.bt_cost(b, k, 'z') === 14), 'nobody climbs in through a boarded window; the dead have to break it');
+  const b2 = OB.bt_new(Object.assign({}, cfg, { fort: 2 }));
+  assert(Object.keys(b2.barricades).some((k) => b2.tiles[k] === OB.BTILE.DOOR), 'level two boards doors as well');
   assert(OB.bt_order_move(b, b.squads[0].id, [[1.5, 1.5]]), 'and your men can still get out');
   const m = mk({}); m.zones.munro.owner = 'you'; m.zones.munro.fort = 2; m.threat = { zone: 'munro', by: 'raiders' };
   OB.cp_choose(m, { kind: 'rest' });
@@ -386,5 +421,13 @@ const fakeBattle = (cs, victory, losses = 0) => ({ over: { victory }, kills: 5, 
   assert(spot && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => b.tiles[OB.bt_idx(b, Math.floor(spot[0]) + dx, Math.floor(spot[1]) + dy)] === W), 'on the bank');
   assert(b.report.some((l) => /drowned/.test(l)), 'the battle says so');
   assert(!OB.cp_battle_cfg(cs, { kind: 'clear', zone: 'munro' }).locals, 'an ordinary barrio has the ordinary dead');
+}
+{ // a full company of five takes the field whatever the skirmish budget says: the campaign pays in recruits and supplies
+  const cs = mk({ seed: 5 });
+  cs.recruits += 40; cs.supplies += 40;
+  assert(!OB.cp_raise(cs, 'line'), 'a fifth squad');
+  assert(OB.bt_forces_cost(cs.company.map((q) => q.type)) > OB.BT_ARMY.budget, 'over the skirmish budget');
+  const b = OB.bt_new(OB.cp_choose(cs, OB.cp_ops(cs).find((o) => o.kind === 'clear')).battle);
+  assert.strictEqual(b.squads.filter(OB.bt_mine).length, 5);
 }
 console.log('campaign tests passed');
