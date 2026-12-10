@@ -17,7 +17,7 @@ const SQUAD_COL = ['#d99a2b', '#55b3c4', '#c79bf2', '#7fd18b', '#e2573f'];
 const TILE_COL = { 0: '#16241a', 1: '#262d30', 2: '#1b2225', 3: '#394249', 4: '#0f2016', 5: '#12271a', 6: '#2a2724', 7: '#16241a', 8: '#0d2a40', 9: '#3a2c1a', 10: '#394249', 11: '#2a2724' };
 const TILE_SPR = { 0: ['grass_a', 'grass_b'], 1: ['road'], 2: ['floor_a', 'floor_b'], 3: ['wall'], 4: ['tree', 'tree_b'], 5: ['brush'], 6: ['rubble'], 7: ['fence'], 8: ['water'], 9: ['floor_a'], 10: ['wall'], 11: ['floor_a'] };
 
-let b = null, sel = null, mode = null, speed = 2, playing = false, lastT = 0, acc = 0, prev = new Map(), fxs = [], decals = [], vis = null, report = [], sndAt = 0;
+let b = null, sel = null, mode = null, speed = 2, playing = false, cardsAt = 0, lastT = 0, acc = 0, prev = new Map(), fxs = [], decals = [], vis = null, report = [], sndAt = 0;
 let cv = null, ctx = null, view = { ox: 0, oy: 0, ts: 16 }, drag = null, raf = 0, setupCfg = null, ro = null;
 
 // ---------------------------------------------------------------- setup screen
@@ -29,7 +29,7 @@ function setup() {
     s.innerHTML = '';
     const w = el('div', 'wrap form'), head = el('h2', 'logo', 'Battle'); head.style.fontSize = '40px';
     w.append(el('div', 'fileno', 'Field orders · squads against the dead'), head);
-    w.append(el('p', 'note', 'Turn based, and both sides move at once: give every squad its orders, then watch the turn play out. You cannot change anything until it ends.'));
+    w.append(el('p', 'note', setupCfg.realtime ? 'Real time with pause: the battle runs on, and you can pause it, give orders and go on whenever you want.' : 'Turn based, and both sides move at once: give every squad its orders, then watch the turn play out. You cannot change anything until it ends.'));
     const group = (title, key, items, blurb, cols) => {
       w.append(el('h3', null, title));
       const box = el('div', 'opts' + (cols ? ' cols' : ''));
@@ -51,6 +51,7 @@ function setup() {
     armyBuilder(w, render);
     const pz = CONTENT.presets[setupCfg.zombies];
     group('The dead', 'zombies', Object.values(CONTENT.presets).map((z) => [z.id, z.name.split(' - ')[0], z.inspired_by]), () => pz.blurb + ' ' + bt_preset_note(pz));
+    group('Pace', 'realtime', [[false, 'Turns', 'Orders, then ten seconds you watch'], [true, 'Real time', 'Runs on; pause to give orders']], null, true);
     group('Difficulty', 'difficulty', ['easy', 'normal', 'hard'].map((d) => [d, d[0].toUpperCase() + d.slice(1), null]), null, true);
     w.append(el('h3', null, 'Seed (optional)'));
     const row = el('div', 'seed'), inp = el('input'); inp.type = 'number'; inp.placeholder = 'random'; inp.inputMode = 'numeric'; inp.value = setupCfg.seed === null ? '' : setupCfg.seed;
@@ -111,6 +112,9 @@ function bt_preset_note(p) {
   return out.join(' ');
 }
 
+// Real time with pause: the turns run on by themselves, orders can be given at any moment, and the big button pauses.
+const rt = () => !!(b && b.cfg.realtime);
+
 // ---------------------------------------------------------------- the battle screen
 function resume() { const saved = bt_load(); if (saved) start(saved); else UI.showTitle(); }
 
@@ -154,9 +158,9 @@ function resize() {
 function stateWord(s) { return !s.men.length ? 'lost' : s.state === 'broken' ? 'broken' : s.state === 'shaken' ? 'shaken' : 'steady'; }
 function bar(frac, col) { const t = el('div', 'bt-bar'), f = el('div', 'bt-fill'); f.style.width = Math.round(100 * Math.max(0, Math.min(1, frac))) + '%'; f.style.background = col; t.append(f); return t; }
 
-function renderPanel() {
+function renderPanel(into) {
   if (!b) return;
-  const p = $('#battle .bt-panel'); p.innerHTML = '';
+  const p = into || $('#battle .bt-panel'); p.innerHTML = '';
   renderStatus();
   if (b.over) return;
   // squad cards (read-only while the turn plays)
@@ -170,11 +174,16 @@ function renderPanel() {
       s.ammo_max ? bar(s.ammo / s.ammo_max, '#d99a2b') : el('div', 'bt-bar none'), bar(s.morale / 100, s.state === 'broken' ? '#e2573f' : s.state === 'shaken' ? '#d4a52a' : '#58b878'),
       el('div', 'bt-cstate', `${stateWord(s)}${bt_settled(b, s) ? ' · hidden' : bt_sneaking(b, s) ? ' · sneaking' : ''}${b.civs.some((q) => q.follow === s.id) ? ` · +${b.civs.filter((q) => q.follow === s.id).length} survivors` : ''}${s.path.length ? ' · moving' : ''}${s.ability ? ' · ' + s.ability.kind : ''}`));
     c.querySelector('.bt-dot').style.background = SQUAD_COL[i % SQUAD_COL.length];
-    c.addEventListener('click', () => { if (playing) return; sel = s.id; mode = null; renderPanel(); });
+    c.addEventListener('click', () => { if (playing && !rt()) return; sel = s.id; mode = null; renderPanel(); });
     cards.append(c);
   });
   p.append(cards);
-  if (playing) {
+  if (rt()) {
+    const row = el('div', 'bt-row');
+    for (const v of [1, 2]) row.append(btn('bt-seg' + (speed === v ? ' on' : ''), `x${v}`, () => { speed = v; renderPanel(); }));
+    p.append(row);
+  }
+  if (playing && !rt()) {
     const row = el('div', 'bt-row');
     for (const v of [1, 2, 4]) row.append(btn('bt-seg' + (speed === v ? ' on' : ''), `x${v}`, () => { speed = v; renderPanel(); }));
     row.append(btn('bt-seg', 'Skip', skip));
@@ -216,6 +225,10 @@ function renderPanel() {
       : `${cap(era.weapons[s.type])}${bt_type_stats(b.era, s.type).range ? '' : ', close combat only'}. ${s.type === 'scout' ? ' Left still in brush or a building, they snipe unseen.' : ''} Tap the map to move them, or drag a route from the squad.`));
   }
   if (report.length) p.append(el('div', 'bt-feed', report.slice(-4).map((l) => el('div', null, l))));
+  if (rt()) {
+    p.append(btn('btn main bt-go', playing ? 'PAUSE' : b.phase === 'plan' && b.turn === 1 ? 'START' : 'GO ON', execute));
+    return;
+  }
   const go = btn('btn main bt-go', `EXECUTE TURN ${b.turn}`, execute);
   p.append(go);
 }
@@ -233,11 +246,16 @@ function renderStatus() {
   else if (b.phase === 'plan' && b.wave) wave = b.wave.inside ? `Next: ${b.wave.words} waking in the buildings` : `Next: ${b.wave.words} from the ${b.wave.sides.join(' and ')}`;
   st.innerHTML = '';
   if (b.cfg.paid_restock) goal += ` · Sum. ${(b.cfg.supplies || 0) - (b.spent || 0)}`;
-  st.append(el('div', 'bt-l1', [el('b', null, `Turn ${Math.min(b.turn, b.turns)}/${b.turns}`), ` · ${hh}:${mm} ${light} · `, el('b', null, goal)]), el('div', 'bt-l2', wave || (playing ? 'Orders locked.' : '')));
+  st.append(el('div', 'bt-l1', [el('b', null, `Turn ${Math.min(b.turn, b.turns)}/${b.turns}`), ` · ${hh}:${mm} ${light} · `, el('b', null, goal)]), el('div', 'bt-l2', wave || (rt() ? (playing ? 'Real time: orders go out at once.' : 'Paused.') : playing ? 'Orders locked.' : '')));
 }
 
 // ---------------------------------------------------------------- the turn
 function execute() {
+  if (rt() && b && !b.over) {                                          // pause, or go on
+    if (playing) { playing = false; bt_save(b); renderPanel(); return; }
+    if (b.phase === 'plan' && !bt_begin_turn(b)) return;
+    report = b.report.slice(); playing = true; acc = 0; lastT = performance.now(); mode = null; renderPanel(); return;
+  }
   if (!b || playing || b.over) return;
   mode = null;
   if (!bt_begin_turn(b)) return;
@@ -267,7 +285,7 @@ function step() {
   }
   if (shot && now - sndAt > 110) { audio_play('shoot'); sndAt = now; }
   if (kill) audio_play('kill');
-  if (b.report.length !== report.length) { report = b.report.slice(); if (playing) renderPanel(); }
+  if (b.report.length !== report.length) { report = b.report.slice(); if (playing) refresh(); }
 }
 
 function finishTurn() {
@@ -280,7 +298,22 @@ function finishTurn() {
   }
   if (!b.squads.some((s) => s.id === sel && s.men.length)) sel = (b.squads.find((s) => bt_mine(s) && s.men.length) || {}).id || null;
   bt_save(b);
+  if (rt() && bt_begin_turn(b)) { report = b.report.slice(); playing = true; lastT = performance.now(); acc = 0; }   // the next turn runs straight on
   renderPanel();
+}
+// While a real-time battle runs, rebuilding the whole panel would swallow taps on its buttons: only the squad cards and
+// the feed are redrawn, and not too often.
+function refresh() {
+  if (!rt()) { renderPanel(); return; }
+  const now = performance.now();
+  if (now - cardsAt < 700) return;
+  cardsAt = now;
+  const p = $('#battle .bt-panel'); if (!p) return;
+  const tmp = el('div'); renderPanel(tmp);
+  for (const cls of ['.bt-cards', '.bt-feed']) {
+    const old = p.querySelector(cls), nu = tmp.querySelector(cls);
+    if (old && nu) old.replaceWith(nu); else if (nu && !old) p.querySelector('.bt-cards') && p.querySelector('.bt-cards').after(nu);
+  }
 }
 
 function showResult() {
@@ -298,6 +331,7 @@ function showResult() {
 
 function openMenu() {
   if (!b) return;
+  if (rt() && playing) { playing = false; renderPanel(); }             // the menu pauses a real-time battle
   const s = $('#battle'), o = el('div', 'bt-result'), box = el('div', 'bt-rbox');
   const close = () => o.remove();
   box.append(el('h2', 'end-title', 'Orders'), el('div', 'sum', [
@@ -317,7 +351,7 @@ function openMenu() {
     el('div', null, 'Take the town: a base (A to D) is yours after four seconds with your men inside and nobody else, living or dead. Blue outline: yours. Red: theirs. Bases you hold restock your ammunition. Hold all of them through a whole turn to win.'),
   ]));
   const m = el('div', 'menu');
-  m.append(btn('btn main', 'Back to the battle', close), btn('btn', 'Save and quit', () => { if (b.phase === 'plan') bt_save(b); leave(); }),
+  m.append(btn('btn main', 'Back to the battle', close), btn('btn', 'Save and quit', () => { if (b.phase === 'plan' || rt()) bt_save(b); leave(); }),
     b.cfg.campaign ? btn('btn danger', 'Retirarse', () => {             // in a campaign, a retreat is a lost battle: the dead stay dead
       bt_delete_save(); b.over = { victory: false, title: 'Retirada', text: 'Sacaste a tu gente.', summary: bt_summary(b) }; backToMap();
     }) : btn('btn danger', 'Abandon the battle', () => { bt_delete_save(); leave(); }));
@@ -336,7 +370,7 @@ function squadAt(x, y) {
 }
 function bindInput() {
   cv.addEventListener('pointerdown', (e) => {
-    if (!b || playing || b.over) return;
+    if (!b || (playing && !rt()) || b.over) return;
     const [x, y] = toTile(e);
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     drag = { id: e.pointerId, sx: x, sy: y, pts: [], squad: null, moved: false };
@@ -355,7 +389,7 @@ function bindInput() {
   const end = (e) => {
     if (!drag || drag.id !== e.pointerId) return;
     const d = drag; drag = null;
-    if (!b || playing || b.over || e.type === 'pointercancel') return;
+    if (!b || (playing && !rt()) || b.over || e.type === 'pointercancel') return;
     const [x, y] = toTile(e);
     const s = b.squads.find((q) => q.id === sel);
     if (mode === 'face' && s) {
@@ -399,7 +433,7 @@ function frame(now) {
     acc += Math.min(250, now - lastT); lastT = now;
     let n = 0;
     while (acc >= tickMs && b.phase === 'resolve' && !b.over && n < 8) { step(); acc -= tickMs; n++; }
-    if (n) { vis = bt_visibility(b); if (b.t % 5 === 0) renderPanel(); }
+    if (n) { vis = bt_visibility(b); if (b.t % 5 === 0) refresh(); }
     alpha = Math.min(1, acc / tickMs);
     if (b.phase !== 'resolve' || b.over) finishTurn();
     renderStatus();
@@ -462,8 +496,8 @@ function draw(now, alpha) {
   // lures
   for (const l of b.lures) { const r = ts * (0.6 + 0.4 * Math.sin(now / 200)); c.strokeStyle = 'rgba(240,196,122,.9)'; c.lineWidth = 2; c.beginPath(); c.arc(P(l.x), Q(l.y), r, 0, 7); c.stroke(); }
   // plan overlays: the next wave, orders, threat arrows
-  if (!playing && b.phase === 'plan') {
-    drawWave(now);
+  if ((!playing && b.phase === 'plan') || rt()) {
+    if (b.phase === 'plan') drawWave(now);
     b.squads.filter(bt_mine).forEach((s, i) => drawOrders(s, SQUAD_COL[i % SQUAD_COL.length], s.id === sel));
   }
   // people and the dead
@@ -505,13 +539,13 @@ function draw(now, alpha) {
     for (const m of bt_squad_men(b, s)) {
       const [x, y] = pos(m, alpha), sz = ts * .82;
       c.globalAlpha = bt_hidden(b, m) ? 0.55 : 1;
-      c.strokeStyle = col; c.lineWidth = s.id === sel && !playing ? 2.2 : 1.4; c.beginPath(); c.ellipse(P(x), Q(y) + ts * .3, ts * .32, ts * .12, 0, 0, 7); c.stroke();
+      c.strokeStyle = col; c.lineWidth = s.id === sel && (!playing || rt()) ? 2.2 : 1.4; c.beginPath(); c.ellipse(P(x), Q(y) + ts * .3, ts * .32, ts * .12, 0, 0, 7); c.stroke();
       if (!UI.sprite(c, b.era, 'soldier', P(x) - sz / 2, Q(y) - sz / 2, sz)) { c.fillStyle = col; c.beginPath(); c.arc(P(x), Q(y), ts * .28, 0, 7); c.fill(); }
       if (m.hp < m.max_hp) { c.fillStyle = '#000'; c.fillRect(P(x) - ts * .35, Q(y) - ts * .5, ts * .7, 2); c.fillStyle = '#58b878'; c.fillRect(P(x) - ts * .35, Q(y) - ts * .5, ts * .7 * Math.max(0, m.hp / m.max_hp), 2); }
       if (m.bitten >= 0) { c.fillStyle = '#6a9a32'; c.beginPath(); c.arc(P(x) + ts * .3, Q(y) - ts * .3, ts * .11, 0, 7); c.fill(); }
       c.globalAlpha = 1;
     }
-    if (s.men.length && !playing) {
+    if (s.men.length && (!playing || rt())) {
       const f = s.path.length ? (s.face_to || null) : s.facing, at = s.path.length ? s.path[s.path.length - 1] : s.anchor;
       if (f) { const ax = P(at[0]), ay = Q(at[1]); arrow(ax, ay, ax + f[0] * ts * 1.6, ay + f[1] * ts * 1.6, col, ts); }
     }

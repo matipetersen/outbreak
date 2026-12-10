@@ -485,4 +485,12 @@ const placeMen = (b, s, x, y) => { s.anchor = [x, y]; s.path = []; for (const m 
   assert(OB.bt_cost(b, +k, 'h') > 1 && OB.bt_cost(b, +k, 'h') < Infinity && OB.bt_cost(b, +k, 'z') >= 14, 'a climb for the living, a wall to break for the dead');
   assert(!OB.bt_passable(b, (+k % b.w) + 0.5, Math.floor(+k / b.w) + 0.5, 'z'));
 }
+{ // real time with pause: orders go out while the turn plays; in turns they wait for the plan
+  const b = mk({ objective: 'take', rivals: 'raiders', realtime: true }), w = mk({ objective: 'take', rivals: 'raiders' });
+  for (const g of [b, w]) { OB.bt_begin_turn(g); for (let i = 0; i < 30; i++) OB.bt_tick(g); }
+  const s = b.squads.find(OB.bt_mine), t = w.squads.find(OB.bt_mine);
+  assert(OB.bt_order_move(b, s.id, [[s.anchor[0], s.anchor[1] - 4]]) && OB.bt_set(b, s.id, { stance: 'guard' }) && s.stance === 'guard', 'in real time, at once');
+  assert(!OB.bt_order_move(w, t.id, [[t.anchor[0], t.anchor[1] - 4]]) && !OB.bt_set(w, t.id, { stance: 'guard' }), 'in turns, not until the turn is over');
+  assert.strictEqual(OB.bt_retreat(b, s.id), null);
+}
 console.log('battle tests passed');

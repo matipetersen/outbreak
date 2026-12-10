@@ -699,9 +699,12 @@ function bt_squad_men(b, s) { return s.men.map((id) => b.men.find((m) => m.id ==
 function bt_alive(b, s) { return s.men.length > 0; }
 
 // A path for a squad through the given waypoints (tile coordinates). Returns the path or null when unreachable.
+// Orders: between turns, or at any time in real time (where a turn is only the clock the waves and columns keep).
+function bt_can_order(b) { return !b.over && (b.phase === 'plan' || (!!b.cfg.realtime && b.phase === 'resolve')); }
+
 function bt_order_move(b, squad_id, waypoints, append) {
   const s = bt_squad(b, squad_id);
-  if (!s || !bt_alive(b, s) || b.phase !== 'plan') return null;
+  if (!s || !bt_alive(b, s) || !bt_can_order(b)) return null;
   let from = append && s.path.length ? s.path[s.path.length - 1] : s.anchor;
   const path = append ? s.path.slice() : [];
   for (let i = 0; i < waypoints.length; i++) {
@@ -748,17 +751,17 @@ function bt_walk_line(b, a, c) {
 
 function bt_set(b, squad_id, opts) {
   const s = bt_squad(b, squad_id);
-  if (!s || b.phase !== 'plan') return false;
+  if (!s || !bt_can_order(b)) return false;
   if (['fire', 'hold', 'melee', 'guard'].includes(opts.stance)) s.stance = opts.stance;
   if (opts.pace === 'walk' || opts.pace === 'run' || opts.pace === 'sneak') s.pace = opts.pace;
   return true;
 }
-function bt_clear(b, squad_id) { const s = bt_squad(b, squad_id); if (s && b.phase === 'plan') { s.path = []; s.ability = null; } }
+function bt_clear(b, squad_id) { const s = bt_squad(b, squad_id); if (s && bt_can_order(b)) { s.path = []; s.ability = null; } }
 
 // The squad's special action at a tile: a lure (scouts) or a barricade (shield squads). Returns an error text or null.
 function bt_set_ability(b, squad_id, x, y) {
   const s = bt_squad(b, squad_id);
-  if (!s || b.phase !== 'plan') return 'Not now.';
+  if (!s || !bt_can_order(b)) return 'Not now.';
   const kind = BT_TYPES[s.type].ability, era = BT_ERAS[b.era] || BT_ERAS.modern;
   const tx = Math.floor(x), ty = Math.floor(y);
   if (!kind) return 'This squad has no special action.';
@@ -859,7 +862,7 @@ function bt_retreat_goal(b, s) {
 }
 function bt_retreat(b, squad_id) {
   const s = bt_squad(b, squad_id);
-  if (!s || !bt_alive(b, s) || b.phase !== 'plan' || !bt_mine(s)) return 'Not now.';
+  if (!s || !bt_alive(b, s) || !bt_can_order(b) || !bt_mine(s)) return 'Not now.';
   if (s.state === 'broken') return 'They are already running.';
   const goal = bt_retreat_goal(b, s);
   if (!goal) return 'Nowhere safer to fall back to.';
@@ -873,7 +876,7 @@ function bt_retreat(b, squad_id) {
 
 function bt_face(b, squad_id, x, y) {
   const s = bt_squad(b, squad_id);
-  if (!s || b.phase !== 'plan' || !bt_mine(s)) return false;
+  if (!s || !bt_can_order(b) || !bt_mine(s)) return false;
   const from = s.path.length ? s.path[s.path.length - 1] : s.anchor;    // a squad on the move turns that way when it arrives
   const dx = x - from[0], dy = y - from[1], d = Math.hypot(dx, dy);
   if (d < 0.3) return false;
@@ -945,6 +948,7 @@ function bt_tick(b) {
   bt_objective_step(b, fx);
 
   b.t++; b.ticks = (b.ticks || 0) + 1;
+  if (b.cfg.realtime && b.t % 40 === 0 && b.t < BT.TURN_TICKS && !b.over) bt_rival_orders(b);   // in real time the other company thinks as it goes
   if (!b.over && b.t >= BT.TURN_TICKS) bt_end_turn(b);
   return fx;
 }
@@ -1495,7 +1499,7 @@ function bt_restock_block(b, s) {
 }
 function bt_restock(b, squad_id) {
   const s = bt_squad(b, squad_id);
-  if (b.phase !== 'plan') return 'not now';
+  if (!bt_can_order(b)) return 'not now';
   const why = bt_restock_block(b, s);
   if (why) return why;
   s.ammo = Math.min(s.ammo_max, s.ammo + Math.ceil(s.ammo_max * BT_RESTOCK.share));

@@ -40,6 +40,7 @@ function setup() {
       if (blurb) w.append(el('div', 'blurb', blurb()));
     };
     group('Los muertos', 'zombies', Object.values(CONTENT.presets).map((z) => [z.id, z.name.split(' - ')[0], z.inspired_by]), () => CONTENT.presets[setupCfg.zombies].blurb);
+    group('Combate', 'realtime', [[false, 'Por turnos', 'Órdenes, y después diez segundos que mirás'], [true, 'Tiempo real', 'Corre solo; pausás para dar órdenes']], () => (setupCfg.realtime ? 'Más control, así que más fácil: se puede cambiar desde el menú.' : 'Como está pensado: no podés corregir hasta que termina el turno. Se puede cambiar desde el menú.'), true);
     group('Dificultad', 'difficulty', [['easy', 'Fácil'], ['normal', 'Normal'], ['hard', 'Difícil']].map(([d, n]) => [d, n, null]), () => ({ easy: 'Compañías enemigas más chicas.', normal: 'Como está pensado.', hard: 'Compañías enemigas más grandes, más muertos.' })[setupCfg.difficulty], true);
     w.append(el('h3', null, 'Quién más anda por ahí'), el('div', 'blurb', ['raiders', 'military', 'cult', 'enclave'].map((f) => el('div', null, [el('b', null, CP_FACTIONS[f].name + ': '), CP_FACTIONS[f].blurb]))));
     const go = el('div', 'sticky');
@@ -257,7 +258,9 @@ function menu() {
       el('div', null, 'Las batallas se pelean en un plano de cada barrio. La pantalla de batalla está en inglés.'),
     ]));
     const m = el('div', 'menu');
-    m.append(btn('btn main', 'Volver al mapa', close), btn('btn', 'Guardar y salir', () => { cp_save(cs); cs = null; UI.showTitle(); }),
+    m.append(btn('btn main', 'Volver al mapa', close),
+      btn('btn', cs.realtime ? 'Combate: tiempo real (pasar a turnos)' : 'Combate: por turnos (pasar a tiempo real)', () => { cs.realtime = !cs.realtime; cp_save(cs); close(); menu(); }),
+      btn('btn', 'Guardar y salir', () => { cp_save(cs); cs = null; UI.showTitle(); }),
       btn('btn danger', 'Abandonar la campaña', () => { cp_delete_save(); cs = null; UI.showTitle(); }));
     box.append(m);
   });

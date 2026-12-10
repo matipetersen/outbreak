@@ -164,12 +164,12 @@ function cp_rand(cs) {
 const cp_pick = (cs, arr) => arr[Math.floor(cp_rand(cs) * arr.length)];
 
 function cp_new(cfg) {
-  cfg = Object.assign({ zombies: 'classic', difficulty: 'normal', seed: null }, cfg || {});
+  cfg = Object.assign({ zombies: 'classic', difficulty: 'normal', seed: null, realtime: false }, cfg || {});
   if (!CONTENT.presets[cfg.zombies]) throw new Error('unknown zombies ' + cfg.zombies);
   if (!CONTENT.difficulties[cfg.difficulty]) throw new Error('unknown difficulty ' + cfg.difficulty);
   const seed = cfg.seed !== null && cfg.seed !== undefined ? cfg.seed >>> 0 : Math.floor(Math.random() * 1073741824);
   const cs = {
-    v: 1, seed, rng: (seed ^ 0xC0A57) >>> 0 || 1, day: 1, zombies: cfg.zombies, difficulty: cfg.difficulty,
+    v: 1, seed, rng: (seed ^ 0xC0A57) >>> 0 || 1, day: 1, zombies: cfg.zombies, difficulty: cfg.difficulty, realtime: !!cfg.realtime,
     zones: {}, company: [], next_id: 1, supplies: CP_DIFF[cfg.difficulty].supplies, recruits: CP_DIFF[cfg.difficulty].recruits, rep: { enclave: 0 }, truce: { raiders: 0, military: 0, cult: 0 },
     threat: null, event: null, op: null, traded: false, log: [], over: null, ai: {}, stats: { battles: 0, won: 0, kills: 0, lost: 0, saved: 0 },
   };
@@ -296,7 +296,7 @@ function cp_op_words_base(cs, op) {
 // The battle an operation is fought as: your company, the district's drawn map and places, the enemy it belongs to.
 function cp_battle_cfg(cs, op) {
   const zid = op.zone, z = cs.zones[zid], meta = CP_ZONES[zid];
-  const cfg = { era: 'modern', zombies: cs.zombies, difficulty: cs.difficulty, seed: Math.floor(cp_rand(cs) * 1073741824), campaign: true, zone: zid, op: op.kind,
+  const cfg = { era: 'modern', zombies: cs.zombies, difficulty: cs.difficulty, realtime: !!cs.realtime, seed: Math.floor(cp_rand(cs) * 1073741824), campaign: true, zone: zid, op: op.kind,
                 company: cs.company.filter((q) => q.men > 0).map((q) => ({ id: q.id, type: q.type, men: q.men, ammo: cp_ammo(q), name: q.name, call: q.call, type_name: CP_TYPES[q.type], vet: cp_vet(q) })),
                 places: meta.places, refuge_name: meta.refuge, layout: meta.layout };
   const held = (f) => cp_held_by(cs, f).length, left = (f) => Math.max(0, Math.min(2, held(f) - 1));
