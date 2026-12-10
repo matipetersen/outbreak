@@ -106,11 +106,15 @@ is plain JSON, so a saved battle goes on exactly as it would have). Front-end: `
   and nobody (the dead or the rivals) notices them until close. Moving gives them away.
 * **What you see while planning**: the next wave and where it comes in (red marks on the edge), and a red arrow on every
   zombie you can see, pointing where it is going.
+* **The guide** (`BT_COACH`, `bt_coach`): the first battle (once in English, once in the campaign's castellano) shows six
+  steps over the squad cards: pick a squad, give it a route, what the stances do, run the turn, how to read the status line
+  and the report, and what the objective asks. A step waits for what it asks, for an OK, or for the turn to move on without
+  it; the × closes it for good, and the battle menu brings it back.
 
 ## Campaign: Zona Norte (web only)
 
 **Campaña: Zona Norte** on the title screen: the northern suburbs of Buenos Aires in 2026, fought with the Battle mode. Its
-screens, events and names are in Rioplatense Spanish (the battle screen itself stays in English, like the rest of the game).
+screens, events and names are in Rioplatense Spanish, and so are its battles: the campaign sets `cfg.lang: 'es'`, and the battle engine (`bt_L`, `BT_ES`) and screen (`T`) write every report, result, summary, order, hint and help line in castellano. Skirmishes stay in English, like the rest of the game. A test plays campaign battles of every kind to the end and fails on any English line.
 Every district's clear/assault/defence battles are fought on a drawn map of it (`layout` in `CP_ZONES`, painted by
 `bt_paint_layout`): the river where it is, the avenues, the rail lines, parks, and only its four places as the buildings
 A to D (Puerto de Olivos and Estación Maipú with the Tren de la Costa in Olivos, the cathedral and the Hipódromo above the
@@ -130,9 +134,37 @@ Engine: `src/campaign.js` (pure and deterministic like a battle, saved under `ou
   the districts they hold), *rescue* survivors who signalled, *defend* a district under threat (a night Hold against a horde,
   or a defence starting inside your buildings against a faction), or *rest*. Abandoning a threatened district, trading with
   the Unicenter folk and refitting do not take the day.
-* **The company persists**: the men a squad loses stay lost. Recruits fill the gaps; a new squad costs a recruit a man and
+* **The dead of a place** (`CP_LOCALS`): the drowned crawl out of the river in Olivos, San Isidro, Tigre and Nordelta (a
+  third of the waves come up the bank), armoured soldiers walk Campo de Mayo, screaming patients San Fernando and San
+  Miguel, bloated ones the plants of Pacheco and Pilar, leapers the open ground of Don Torcuato, Escobar and Benavídez. The
+  district's panel says which.
+* **Weather**: the sky of the day shows on the map's top bar and every battle that day is fought under it (clear six days
+  in ten, rain a quarter, fog the rest; `BT_WEATHER`). Rain covers noise (the dead hear 40% less) and spoils the aim; fog
+  cuts everyone's sight, the living's and the dead's (to 70%: four tiles in the dark instead of five). The first night of a
+  campaign is always clear. Tuned on a night defence by a company worn down the day before (passive bot, normal): clear
+  24/24, rain 24/24, fog 22/24; at the first cut (fog 55% sight, rain 85% aim) fog was 13/24 and rain 18/24. Standalone
+  battles let you pick it, or draw it from the seed.
+* **Ammunition is the campaign's real clock**: nothing restocks by itself, a company that fires at will empties every
+  squad in one battle, a full reload of four squads costs about eight supplies, and the districts pay two or three a day.
+  The map warns (`cp_company_ammo`) when the company is under 40%. Measured with a bot that fires at will and reloads to
+  70% when it can: easy wins 5 of 6 (three through the last night, days 16 to 33); normal loses half its campaigns by day
+  five, every one of them fought with empty magazines (the same defence of Florida with full ones: 12/12, in any weather).
+* **Pace**: turns (as designed) or real time with pause, chosen when the campaign starts and switchable from its menu.
+* **The company persists**: the men a squad loses stay lost (some are only wounded, below). Recruits fill the gaps; a new squad costs a recruit a man and
   supplies; machine-gun teams need the armoury at Campo de Mayo. Pacheco (the Ford plant) is a depot, San Fernando's hospital
   gives recruits.
+* **Veterans** (`CP_RANKS`): a squad earns experience for every kill and every fight it comes back from (four for a win, two
+  for a loss). Verdes, Fogueados (12), Veteranos (35), Curtidos (70): each rank aims 7% better, hits 10% harder hand to hand
+  and holds 8 more morale, shown as stars on its cards. Recruits sent to fill its gaps water the experience down in proportion.
+* **The wounded**: of the men a battle costs, half were only hurt if you held the field, three in ten if you did not. They
+  come back to their squad in two days (one with San Fernando's hospital), or at once on a rest day; a squad that is gone
+  sends them to the recruits.
+* **Fortifying** a district you hold (`CP_FORT`: three supplies and a recruit, two levels, one a day, does not take the day):
+  the next defence there starts with every window of the refuge (or the bases) boarded up at level one, so the dead come
+  at the doors where you shoot, and two doors as well at level two, stronger the higher, with two more barricades to build
+  per level. A boarded window does not let the living through either (the dead break the boards, then the glass). Measured
+  with a passive bot on the last night: normal 8/12 unfortified, 11/12 at level two; hard 5/12 and 9/12; a faction picking one of your districts to come for passes over a fortified one more
+  often. The dead do not care. A district lost loses its walls.
 * **The night**: districts pay, the dead spread from the worst districts (and can overrun a faction's), and each faction
   acts on its plan (`CP_AI`): a plan drawn at random from what the faction is like, kept for a few days (Segadores one or
   two and fickle, Milicos three or four and steady, Renacidos in between), with a rumour when one that borders you changes
@@ -162,8 +194,19 @@ Engine: `src/campaign.js` (pure and deterministic like a battle, saved under `ou
 * **Restocking in the field is paid and optional**: in a campaign battle nothing restocks by itself. A squad inside the
   refuge or a base you hold can *Reabastecer* during the plan phase, once a turn: half its ammunition for one of the
   campaign's supplies (what is left after the day's cost travels with the battle, and what you spend is taken off after it).
-* **The end**: ten districts, or five once the Segadores, the Milicos and the Renacidos hold nothing, wins. Florida
-  overrun (three scars), or the whole company gone with fewer than four recruits to raise another, loses.
+* **The story** (`CP_STORY`): at three, six and eight districts the night brings a chapter instead of an encounter, each with
+  a choice: the radio says Capital is lost and the General Paz is closing (tell everyone: +3 recruits, or keep it quiet: +3
+  supplies); a deserter says what is behind it (Florida fortified a level, or +2 recruits); the General Paz falls (+4
+  recruits or +5 supplies).
+* **The last night** (`CP_FINALE`): ten districts no longer win by themselves. The next night it comes up Av. Maipú for
+  Florida: a ten-turn hold at density 0.85 / 0.75 / 0.6 (easy / normal / hard, on top of the difficulty's own numbers),
+  with whatever fortification Florida has. Hold it and the campaign is won. Lose it and the tide goes past the gym:
+  two of your other districts fall to the dead, half the supplies go, Florida takes a scar, and it comes again once you
+  hold ten. Left unanswered, Florida is sacked like any undefended threat.
+* **The end**: the last night held, or five districts once the Segadores, the Milicos and the Renacidos hold nothing, wins.
+  Florida overrun (three scars), or the whole company gone with fewer than four recruits to raise another, loses.
+* **Campaign companies** are not held to the skirmish points budget: five squads of any kind take the field (a fifth
+  line squad used to put a company over 13 points and the battle refused to start).
 
 ## Touch controls
 

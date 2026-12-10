@@ -485,4 +485,40 @@ const placeMen = (b, s, x, y) => { s.anchor = [x, y]; s.path = []; for (const m 
   assert(OB.bt_cost(b, +k, 'h') > 1 && OB.bt_cost(b, +k, 'h') < Infinity && OB.bt_cost(b, +k, 'z') >= 14, 'a climb for the living, a wall to break for the dead');
   assert(!OB.bt_passable(b, (+k % b.w) + 0.5, Math.floor(+k / b.w) + 0.5, 'z'));
 }
+{ // real time with pause: orders go out while the turn plays; in turns they wait for the plan
+  const b = mk({ objective: 'take', rivals: 'raiders', realtime: true }), w = mk({ objective: 'take', rivals: 'raiders' });
+  for (const g of [b, w]) { OB.bt_begin_turn(g); for (let i = 0; i < 30; i++) OB.bt_tick(g); }
+  const s = b.squads.find(OB.bt_mine), t = w.squads.find(OB.bt_mine);
+  assert(OB.bt_order_move(b, s.id, [[s.anchor[0], s.anchor[1] - 4]]) && OB.bt_set(b, s.id, { stance: 'guard' }) && s.stance === 'guard', 'in real time, at once');
+  assert(!OB.bt_order_move(w, t.id, [[t.anchor[0], t.anchor[1] - 4]]) && !OB.bt_set(w, t.id, { stance: 'guard' }), 'in turns, not until the turn is over');
+  assert.strictEqual(OB.bt_retreat(b, s.id), null);
+}
+{ // weather: rain covers noise and spoils the aim, fog shortens everyone's sight; random draws one from the battle's seed
+  const clear = mk({ objective: 'hold' }), rain = mk({ objective: 'hold', weather: 'rain' }), fog = mk({ objective: 'hold', weather: 'fog' });
+  assert(OB.bt_eye(fog, false) < OB.bt_eye(rain, false) && OB.bt_eye(rain, false) < OB.bt_eye(clear, false), 'fog hides most');
+  const n = (g) => { g.noises = []; OB.bt_noise(g, 5, 5, 10); return g.noises[0].r; };
+  assert(n(rain) < n(clear) && n(fog) === n(clear), 'rain covers noise');
+  const seen = (g) => OB.bt_visibility(g).reduce((a, v) => a + v, 0);
+  assert(seen(fog) < seen(clear), 'less of the map in sight');
+  const r1 = mk({ objective: 'hold', weather: 'random', seed: 11 }), r2 = mk({ objective: 'hold', weather: 'random', seed: 11 });
+  assert(['clear', 'rain', 'fog'].includes(r1.cfg.weather) && r1.cfg.weather === r2.cfg.weather, 'random, but the same for the same seed');
+  const kinds = new Set(); for (let seed = 1; seed <= 30; seed++) kinds.add(mk({ objective: 'hold', weather: 'random', seed }).cfg.weather);
+  assert.strictEqual(kinds.size, 3);
+}
+{ // the guide for a first battle: each step waits for what it asks, an OK, or the turn to move on
+  const b = OB.bt_new({ objective: 'hold', seed: 4 }), st = { i: 0, picked: false, ok: {} };
+  assert.strictEqual(OB.bt_coach(b, st).id, 'pick');
+  st.picked = true; assert.strictEqual(OB.bt_coach(b, st).id, 'move');
+  const s = b.squads.find(OB.bt_mine); assert(OB.bt_order_move(b, s.id, [[s.anchor[0], s.anchor[1] - 3]]));
+  const how = OB.bt_coach(b, st); assert(how.id === 'how' && how.ok);
+  st.ok.how = true; assert.strictEqual(OB.bt_coach(b, st).id, 'go');
+  OB.bt_run_turn(b);
+  const read = OB.bt_coach(b, st); assert(read.id === 'read' && /next wave/.test(read.text));
+  st.ok.read = true; assert(/REFUGE/.test(OB.bt_coach(b, st).text), 'the last step is about the objective');
+  st.ok.goal = true; assert.strictEqual(OB.bt_coach(b, st), null); assert.strictEqual(st.i, OB.BT_COACH.length);
+  const es = OB.bt_new({ objective: 'take', rivals: 'raiders', seed: 4, lang: 'es' });
+  assert(/Tocá una/.test(OB.bt_coach(es, { i: 0 }).text), 'in castellano in the campaign');
+  const skip = { i: 0, picked: false, ok: {} }; OB.bt_run_turn(es);
+  assert.strictEqual(OB.bt_coach(es, skip).id, 'read', 'a turn run without following the guide skips what it was asking');
+}
 console.log('battle tests passed');

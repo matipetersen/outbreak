@@ -40,6 +40,7 @@ function setup() {
       if (blurb) w.append(el('div', 'blurb', blurb()));
     };
     group('Los muertos', 'zombies', Object.values(CONTENT.presets).map((z) => [z.id, z.name.split(' - ')[0], z.inspired_by]), () => CONTENT.presets[setupCfg.zombies].blurb);
+    group('Combate', 'realtime', [[false, 'Por turnos', 'Órdenes, y después diez segundos que mirás'], [true, 'Tiempo real', 'Corre solo; pausás para dar órdenes']], () => (setupCfg.realtime ? 'Más control, así que más fácil: se puede cambiar desde el menú.' : 'Como está pensado: no podés corregir hasta que termina el turno. Se puede cambiar desde el menú.'), true);
     group('Dificultad', 'difficulty', [['easy', 'Fácil'], ['normal', 'Normal'], ['hard', 'Difícil']].map(([d, n]) => [d, n, null]), () => ({ easy: 'Compañías enemigas más chicas.', normal: 'Como está pensado.', hard: 'Compañías enemigas más grandes, más muertos.' })[setupCfg.difficulty], true);
     w.append(el('h3', null, 'Quién más anda por ahí'), el('div', 'blurb', ['raiders', 'military', 'cult', 'enclave'].map((f) => el('div', null, [el('b', null, CP_FACTIONS[f].name + ': '), CP_FACTIONS[f].blurb]))));
     const go = el('div', 'sticky');
@@ -80,7 +81,7 @@ function show(afterBattle) {
   if (cs.over) { showOver(); return; }
   const mine = cp_mine(cs).length;
   s.append(el('div', 'cp-top', [
-    el('div', 'cp-stat', [el('b', null, `Día ${cs.day}`), ` · ${mine}/${Object.keys(cs.zones).length} barrios · `, el('b', null, `${cs.supplies}`), ' suministros · ', el('b', null, `${cs.recruits}`), ' reclutas']),
+    el('div', 'cp-stat', [el('b', null, `Día ${cs.day}`), ` · ${CP_WEATHER_WORDS[cs.weather || 'clear']} · ${mine}/${Object.keys(cs.zones).length} barrios · `, el('b', null, `${cs.supplies}`), ' suministros · ', el('b', null, `${cs.recruits}`), ' reclutas']),
     btn('bt-menu', 'Menú', menu)]));
   if (cs.threat) s.append(el('div', 'cp-threat', `${cs.threat.by === 'dead' ? 'Una horda viene' : `${CP_FACTIONS[cs.threat.by].name} vienen`} por ${CP_ZONES[cs.threat.zone].name}. Defendela hoy, o la perdés esta noche.`));
   const mapBox = el('div', 'cp-map'); mapBox.append(drawMap()); s.append(mapBox);
@@ -113,6 +114,7 @@ function drawMap() {
     for (let i = 0; i < st.dead; i++) g.append(svg('circle', { cx: z.x - 2.2 + i * 2.2, cy: z.y + 2.2, r: 0.75, fill: '#e2573f', stroke: '#0a0e0f', 'stroke-width': 0.2 }));
     const mark = id === 'florida' ? '★' : CP_ZONES[id].feature === 'hospital' ? 'H' : CP_ZONES[id].feature === 'depot' ? 'D' : CP_ZONES[id].feature === 'armory' ? 'A' : '';
     if (mark) { const t = svg('text', { x: z.x, y: z.y + 0.9, 'font-size': 3, 'text-anchor': 'middle', fill: '#0a0e0f', 'font-weight': 700 }); t.textContent = mark; g.append(t); }
+    for (let i = 0; i < (st.fort || 0); i++) g.append(svg('rect', { x: z.x + 3.2, y: z.y - 1.6 + i * 1.8, width: 1.4, height: 1.4, fill: '#f0e8d0', stroke: '#0a0e0f', 'stroke-width': 0.2 }));
     if (st.survivors > 0) { const t = svg('text', { x: z.x + 3.6, y: z.y - 2.6, 'font-size': 3, fill: '#55b3c4', 'font-weight': 700 }); t.textContent = '!'; g.append(t); }
     const name = svg('text', { x: z.x, y: z.y - 5.2, 'font-size': 2.5, 'text-anchor': 'middle', fill: '#dcd6c6', class: 'cp-label' }); name.textContent = z.name; g.append(name);
     g.addEventListener('click', () => { sel = id; show(); });
@@ -127,16 +129,20 @@ function renderPanel(p) {
   p.append(el('div', 'cp-zone', [el('b', null, z.name), el('span', 'cp-sub', ` · ${z.partido} · ${who} · ${DEAD_WORDS[st.dead]}`)]));
   const notes = [];
   if (z.feature) notes.push(CP_FEATURES[z.feature]);
+  if (CP_ZONE_LOCALS[sel]) notes.push(`Los muertos de acá: ${CP_LOCALS[CP_ZONE_LOCALS[sel]].es}`);
   if (owner && owner !== 'you' && CP_FACTIONS[owner].blurb) notes.push(CP_FACTIONS[owner].blurb);
   if (owner === 'enclave') notes.push(`Su buena voluntad: ${cs.rep.enclave}/4. Con cuatro, se suman a vos.`);
   if (CP.HOSTILE.includes(owner) && cs.truce[owner] >= cs.day) notes.push(`En paz con vos hasta el día ${cs.truce[owner] + 1}.`);
   if (CP.HOSTILE.includes(owner) && cs.ai && cs.ai[owner] && cs.ai[owner].str) notes.push(`Juntaron gente: la próxima vez que los enfrentes traen ${cs.ai[owner].str === 1 ? 'una escuadra' : `${cs.ai[owner].str} escuadras`} más.`);
   if (st.survivors > 0) notes.push(`Hay sobrevivientes haciendo señas: ${st.survivors === 1 ? 'queda un día' : `quedan ${st.survivors} días`} para llegar.`);
   if (st.cache) notes.push('Por acá hay un arsenal de la policía.');
+  if (owner === 'you' && st.fort) notes.push(`Fortificada (nivel ${st.fort}/${CP_FORT.max}): en una defensa arrancás con ${st.fort === 1 ? 'las ventanas tapiadas' : 'ventanas y dos puertas tapiadas'} y ${2 * st.fort} barricadas más para poner, y las facciones lo piensan dos veces antes de venir.`);
   if (notes.length) p.append(el('div', 'cp-notes', notes.map((n) => el('div', null, n))));
   // what can be done here today, and what can be done anywhere
   const ops = cp_ops(cs), here = ops.filter((o) => o.zone === sel), always = ops.filter((o) => !o.zone);
   const box = el('div', 'cp-ops');
+  const ammo = cp_company_ammo(cs);                                     // nothing restocks by itself: going out empty is a night fought hand to hand
+  if (ammo < 0.4) box.append(el('p', 'note cp-warn', `La compañía tiene ${Math.round(100 * ammo)}% de munición. Recargá en Reorganizar antes de salir, o se pelea a culatazos.`));
   for (const op of here.concat(always)) {
     const w = cp_op_words(cs, op);
     const b = el('button', 'choice' + (op.kind === 'defend' ? ' cp-urgent' : ''), [el('b', null, w.title), el('small', null, w.sub)]); b.type = 'button';
@@ -148,7 +154,11 @@ function renderPanel(p) {
   // the company
   p.append(el('h3', 'sec', 'Compañía'));
   const comp = el('div', 'cp-company');
-  for (const q of cs.company) comp.append(el('div', 'cp-squad', [el('b', null, q.call), el('small', null, `${CP_TYPES[q.type]} · ${q.men}/${cp_squad_max(q)}${cp_ammo_max(q) ? ` · mun. ${Math.round(100 * cp_ammo(q) / cp_ammo_max(q))}%` : ''}`)]));
+  for (const q of cs.company) {
+    const hurt = (cs.wounded || []).filter((w) => w.q === q.id).reduce((a, w) => a + w.n, 0);
+    comp.append(el('div', 'cp-squad', [el('b', null, q.call + (cp_vet(q) ? ' ' + '★'.repeat(cp_vet(q)) : '')),
+      el('small', null, `${CP_TYPES[q.type]} · ${cp_rank(q)} · ${q.men}/${cp_squad_max(q)}${hurt ? ` (+${hurt} herido${hurt > 1 ? 's' : ''})` : ''}${cp_ammo_max(q) ? ` · mun. ${Math.round(100 * cp_ammo(q) / cp_ammo_max(q))}%` : ''}`)]));
+  }
   p.append(comp, btn('btn', 'Reorganizar: reclutas y escuadras nuevas', refit));
   // the latest news
   p.append(el('h3', 'sec', 'Novedades'), el('div', 'bt-feed', cs.log.slice(-6).reverse().map((l) => el('div', null, `Día ${l.day}: ${l.text}`))));
@@ -179,11 +189,11 @@ function refit() {
   overlay((box, close) => {
     const render = () => {
       box.innerHTML = '';
-      box.append(el('h2', 'end-title', 'Reorganizar'), el('p', 'note', `${cs.recruits} reclutas, ${cs.supplies} suministros. Cada recluta llena un lugar en una escuadra. Recargar cuesta un suministro por media carga: la munición que no se dispara vuelve con la escuadra. Una escuadra nueva necesita un recluta por hombre y suministros para las armas.`));
+      box.append(el('h2', 'end-title', 'Reorganizar'), el('p', 'note', `${cs.recruits} reclutas, ${cs.supplies} suministros. Cada recluta llena un lugar en una escuadra. Recargar cuesta un suministro por media carga: la munición que no se dispara vuelve con la escuadra. Los reclutas nuevos le bajan la experiencia a una escuadra veterana. Una escuadra nueva necesita un recluta por hombre y suministros para las armas.`));
       for (const q of cs.company) {
         const need = cp_squad_max(q) - q.men;
         const full = cp_ammo_max(q), pct = full ? Math.round(100 * cp_ammo(q) / full) : null;
-        const row = el('div', 'row', [el('div', 'main', [el('div', 'name', q.name), el('div', 'sub', `${q.men}/${cp_squad_max(q)} hombres${full ? ` · munición ${cp_ammo(q)}/${full} (${pct}%)` : ' · cuerpo a cuerpo'}`)])]);
+        const row = el('div', 'row', [el('div', 'main', [el('div', 'name', q.name), el('div', 'sub', `${cp_rank(q)} (${q.xp || 0} de experiencia) · ${q.men}/${cp_squad_max(q)} hombres${full ? ` · munición ${cp_ammo(q)}/${full} (${pct}%)` : ' · cuerpo a cuerpo'}`)])]);
         if (need > 0) row.append(btn('btn', `Completar (${Math.min(need, cs.recruits)})`, () => { const e = cp_refill(cs, q.id); if (e) toast(e); cp_save(cs); render(); }));
         if (full && cp_ammo(q) < full) row.append(btn('btn', 'Recargar (−1)', () => { const e = cp_reload(cs, q.id); if (e) toast(e); cp_save(cs); render(); }));
         box.append(row);
@@ -244,11 +254,17 @@ function menu() {
       el('div', null, 'Anillo naranja: pegado a lo tuyo, podés operar ahí. Puntos rojos: cuántos muertos hay. Pulso rojo: amenazado. ! : sobrevivientes haciendo señas.'),
       el('div', null, 'H hospital (+2 reclutas por día), D depósito (+3 suministros por día), A arsenal (equipos de ametralladora). ★ Florida: si la perdés, se terminó.'),
       el('div', null, 'Cada noche tus barrios producen, los muertos se expanden y las facciones se mueven. Una amenaza que nadie atiende es un barrio perdido.'),
-      el('div', null, 'Ganás con diez barrios, o con cinco cuando los Segadores, los Milicos y los Renacidos se queden sin nada.'),
-      el('div', null, 'Las batallas se pelean en un plano de cada barrio. La pantalla de batalla está en inglés.'),
+      el('div', null, 'Las escuadras ganan experiencia con cada baja y cada pelea de la que vuelven: Verdes, Fogueados (★), Veteranos (★★), Curtidos (★★★). Cada rango tira y pega mejor y aguanta más; los reclutas nuevos la diluyen.'),
+      el('div', null, 'De los que caen, algunos solo están heridos (la mitad si ganaste el campo, menos si no): vuelven en dos días, en uno con el hospital de San Fernando, o enseguida si descansás.'),
+      el('div', null, 'Fortificar un barrio tuyo (cuadraditos blancos en el mapa) no gasta el día: en la próxima defensa arrancás con las ventanas tapiadas (y con dos puertas, en el nivel 2), y las facciones lo piensan dos veces antes de ir.'),
+      el('div', null, 'El clima del día se ve arriba: la lluvia tapa el ruido (los muertos oyen menos) pero se tira peor; con niebla nadie ve lejos, ni vos ni ellos.'),
+      el('div', null, 'Con diez barrios llega la última noche: lo que rompió la General Paz sube por Maipú hasta Florida. Si el gimnasio aguanta hasta el amanecer, ganaste; si no, la marea arrasa dos barrios y vuelve cuando tengas diez otra vez. También ganás con cinco barrios si los Segadores, los Milicos y los Renacidos se quedan sin nada.'),
+      el('div', null, 'Las batallas se pelean en un plano de cada barrio.'),
     ]));
     const m = el('div', 'menu');
-    m.append(btn('btn main', 'Volver al mapa', close), btn('btn', 'Guardar y salir', () => { cp_save(cs); cs = null; UI.showTitle(); }),
+    m.append(btn('btn main', 'Volver al mapa', close),
+      btn('btn', cs.realtime ? 'Combate: tiempo real (pasar a turnos)' : 'Combate: por turnos (pasar a tiempo real)', () => { cs.realtime = !cs.realtime; cp_save(cs); close(); menu(); }),
+      btn('btn', 'Guardar y salir', () => { cp_save(cs); cs = null; UI.showTitle(); }),
       btn('btn danger', 'Abandonar la campaña', () => { cp_delete_save(); cs = null; UI.showTitle(); }));
     box.append(m);
   });
