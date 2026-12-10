@@ -81,7 +81,7 @@ function show(afterBattle) {
   if (cs.over) { showOver(); return; }
   const mine = cp_mine(cs).length;
   s.append(el('div', 'cp-top', [
-    el('div', 'cp-stat', [el('b', null, `Día ${cs.day}`), ` · ${mine}/${Object.keys(cs.zones).length} barrios · `, el('b', null, `${cs.supplies}`), ' suministros · ', el('b', null, `${cs.recruits}`), ' reclutas']),
+    el('div', 'cp-stat', [el('b', null, `Día ${cs.day}`), ` · ${CP_WEATHER_WORDS[cs.weather || 'clear']} · ${mine}/${Object.keys(cs.zones).length} barrios · `, el('b', null, `${cs.supplies}`), ' suministros · ', el('b', null, `${cs.recruits}`), ' reclutas']),
     btn('bt-menu', 'Menú', menu)]));
   if (cs.threat) s.append(el('div', 'cp-threat', `${cs.threat.by === 'dead' ? 'Una horda viene' : `${CP_FACTIONS[cs.threat.by].name} vienen`} por ${CP_ZONES[cs.threat.zone].name}. Defendela hoy, o la perdés esta noche.`));
   const mapBox = el('div', 'cp-map'); mapBox.append(drawMap()); s.append(mapBox);
@@ -254,6 +254,7 @@ function menu() {
       el('div', null, 'Las escuadras ganan experiencia con cada baja y cada pelea de la que vuelven: Verdes, Fogueados (★), Veteranos (★★), Curtidos (★★★). Cada rango tira y pega mejor y aguanta más; los reclutas nuevos la diluyen.'),
       el('div', null, 'De los que caen, algunos solo están heridos (la mitad si ganaste el campo, menos si no): vuelven en dos días, en uno con el hospital de San Fernando, o enseguida si descansás.'),
       el('div', null, 'Fortificar un barrio tuyo (cuadraditos blancos en el mapa) no gasta el día: en la próxima defensa arrancás con barricadas puestas, y las facciones lo piensan dos veces antes de ir.'),
+      el('div', null, 'El clima del día se ve arriba: la lluvia tapa el ruido (los muertos oyen menos) pero se tira peor; con niebla nadie ve lejos, ni vos ni ellos.'),
       el('div', null, 'Ganás con diez barrios, o con cinco cuando los Segadores, los Milicos y los Renacidos se queden sin nada.'),
       el('div', null, 'Las batallas se pelean en un plano de cada barrio. La pantalla de batalla está en inglés.'),
     ]));

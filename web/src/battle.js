@@ -449,6 +449,7 @@ function bt_new(cfg) {
   if (!CONTENT.presets[cfg.zombies]) throw new Error('unknown zombies ' + cfg.zombies);
   if (!BT_OBJECTIVES[cfg.objective]) throw new Error('unknown objective ' + cfg.objective);
   if (!CONTENT.difficulties[cfg.difficulty]) throw new Error('unknown difficulty ' + cfg.difficulty);
+  if (cfg.weather === 'random') cfg.weather = null;                    // drawn below from the battle's own stream
   if (cfg.objective === 'take' && cfg.rivals !== 'none' && !BT_RIVALS[cfg.rivals || 'raiders']) throw new Error('unknown rivals ' + cfg.rivals);
   if (cfg.company) {                                                   // a campaign company: its squads, with the men they have left
     if (!Array.isArray(cfg.company) || !cfg.company.length || cfg.company.length > BT_ARMY.max) throw new Error('a company has one to five squads');
@@ -472,6 +473,7 @@ function bt_new(cfg) {
   if (b.objective === 'take' && b.cfg.rivals !== 'none') b.reinf = { left: b.cfg.reinforcements !== undefined ? b.cfg.reinforcements : (BT_REINFORCEMENTS[b.cfg.difficulty] || 2), sent: 0, coming: false, start: b.squads.filter((q) => !bt_mine(q)).length };
   if (b.cfg.defend) for (const q of b.bases) q.owner = 'you';           // a defence: the bases are yours to keep
   if (b.cfg.fort) bt_fortify(b, b.cfg.fort);
+  if (b.cfg.weather === null) { const r = bt_rand(b); b.cfg.weather = r < 0.6 ? 'clear' : r < 0.85 ? 'rain' : 'fog'; }
   bt_seed_dead(b);
   bt_plan_wave(b);
   b.report = [bt_opening_line(b)];
@@ -608,6 +610,15 @@ function bt_slot(i, n, facing) {
 function bt_profile(b) { return CONTENT.presets[b.preset]; }
 const bt_hour = (b) => BT_OBJECTIVES[b.objective].hour0 + ((b.turn - 1) + b.t / BT.TURN_TICKS) * BT_OBJECTIVES[b.objective].minutes / 60;
 function bt_dark(b) { const h = bt_hour(b) % 24; return h >= 19.5 || h < 6; }
+// The weather of a battle. Rain covers noise (the dead hear less) and spoils the aim; fog hides everyone from everyone.
+const BT_WEATHER = {
+  clear: { name: 'clear', sight: 1, noise: 1, acc: 1, zsight: 1 },
+  rain: { name: 'rain', sight: 0.8, noise: 0.6, acc: 0.85, zsight: 0.8 },
+  fog: { name: 'fog', sight: 0.55, noise: 1, acc: 0.9, zsight: 0.6 },
+};
+const bt_weather = (b) => BT_WEATHER[b.cfg.weather] || BT_WEATHER.clear;
+// How far the living see: eight tiles by day, five in the dark, less in rain or fog.
+function bt_eye(b, dark) { return Math.max(3, Math.round((dark ? 5 : 8) * bt_weather(b).sight)); }
 function bt_mult(b) {
   const prof = bt_profile(b), hs = prof.horde_size;
   return Math.pow((hs[0] + hs[1]) / 2 / 12, 0.55) * prof.density * (BT_PRESET_SCALE[prof.id] || 1) * CONTENT.difficulties[b.cfg.difficulty].zombies * (b.cfg.density || 1);
@@ -802,7 +813,7 @@ function bt_seen_by_rivals(b, s) {
   const dark = bt_dark(b), eyes = b.men.filter((m) => bt_side_of(b, m) === 'rival');
   for (const m of bt_squad_men(b, s)) for (const e of eyes) {
     const d = Math.hypot(m.x - e.x, m.y - e.y), st = bt_type_stats(b.era, bt_squad(b, e.squad).type);
-    if (d <= 3 || (d <= (dark ? 5 : 8) + st.sight && !bt_hidden(b, m) && bt_los(b, e.x, e.y, m.x, m.y))) return true;
+    if (d <= 3 || (d <= bt_eye(b, dark) + st.sight && !bt_hidden(b, m) && bt_los(b, e.x, e.y, m.x, m.y))) return true;
   }
   return false;
 }
@@ -911,7 +922,7 @@ function bt_begin_turn(b) {
 }
 
 function bt_noise(b, x, y, r, fx) {
-  r *= CONTENT.difficulties[b.cfg.difficulty].noise;
+  r *= CONTENT.difficulties[b.cfg.difficulty].noise * bt_weather(b).noise;
   b.noises.push({ x, y, r, ttl: 1.5 });
   if (fx) fx.push({ kind: 'noise', x, y, r });
 }
@@ -1074,7 +1085,7 @@ function bt_men_step(b, grid, fx) {
       if (broken || s.stance !== 'fire' || st.range <= 0 || s.ammo <= 0 || m.cd > 0 || runningNow) return;
       if (st.setup && s.still < st.setup) return;
       const sniping = bt_settled(b, s);
-      const reach = Math.min(st.range + (sniping ? 3 : 0), (dark ? 5 : 8) + st.sight + (sniping ? 3 : 0));     // nobody shoots what they cannot see
+      const reach = Math.min(st.range + (sniping ? 3 : 0), bt_eye(b, dark) + st.sight + (sniping ? 3 : 0));     // nobody shoots what they cannot see
       const cand = bt_near_zeds(b, grid, m.x, m.y, reach);
       for (const e of foes) { const d = Math.hypot(e.x - m.x, e.y - m.y); if (d <= reach && (d <= 3 || !bt_hidden(b, e))) cand.push([d, e]); }
       if (foes.length) cand.sort((p, q) => p[0] - q[0] || p[1].id - q[1].id);
@@ -1083,7 +1094,7 @@ function bt_men_step(b, grid, fx) {
       if (!target) return;
       s.ammo--;
       m.cd = st.rate * (0.85 + bt_rand(b) * 0.3);
-      let acc = st.acc * (1 + 0.07 * (s.vet || 0)) * (s.moving ? 0.6 : 1) * (shaken ? 0.8 : 1) * (dark ? 0.85 : 1) * (1 - 0.45 * Math.hypot(target.x - m.x, target.y - m.y) / reach);
+      let acc = st.acc * (1 + 0.07 * (s.vet || 0)) * (s.moving ? 0.6 : 1) * (shaken ? 0.8 : 1) * (dark ? 0.85 : 1) * bt_weather(b).acc * (1 - 0.45 * Math.hypot(target.x - m.x, target.y - m.y) / reach);
       if (sniping) acc = Math.min(0.92, acc * 1.4);
       const ambush = bt_unaware(b, target, m);
       if (ambush) acc = Math.min(0.95, acc * 1.3);
@@ -1267,7 +1278,7 @@ function bt_exit_dist(b, x, y) {
 // What a zombie wants: someone it sees or smells, else the loudest thing it hears, else the place the living are.
 function bt_perceive(b, z, prof, dark) {
   const sp = CONTENT.specials[z.special];
-  const sight = sp.flags.includes('blind') ? 0 : prof.sight * sp.sight * (dark ? prof.night_sight : 1) * (dark ? 0.8 : 1);
+  const sight = sp.flags.includes('blind') ? 0 : prof.sight * sp.sight * (dark ? prof.night_sight : 1) * (dark ? 0.8 : 1) * bt_weather(b).zsight;
   const smell = prof.smell || 0;
   let best = null, bd = Infinity;
   for (const u of b.men.concat(b.civs)) {
@@ -1618,7 +1629,7 @@ function bt_visibility(b) {
   };
   for (const s of b.squads) {
     if (!bt_alive(b, s) || !bt_mine(s)) continue;
-    const st = bt_type_stats(b.era, s.type), r = (dark ? 5 : 8) + st.sight;
+    const st = bt_type_stats(b.era, s.type), r = bt_eye(b, dark) + st.sight;
     for (const m of bt_squad_men(b, s)) look(m.x, m.y, r);
   }
   for (const c of b.civs) if (c.follow !== null) look(c.x, c.y, 3);

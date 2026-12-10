@@ -293,10 +293,14 @@ function cp_op_words_base(cs, op) {
   }
 }
 
+// The weather of the day, known in the morning: mostly clear, rain one day in four, fog off the river now and then.
+function cp_weather(cs) { const r = cp_rand(cs); return r < 0.6 ? 'clear' : r < 0.85 ? 'rain' : 'fog'; }
+const CP_WEATHER_WORDS = { clear: 'despejado', rain: 'lluvia', fog: 'niebla' };
+
 // The battle an operation is fought as: your company, the district's drawn map and places, the enemy it belongs to.
 function cp_battle_cfg(cs, op) {
   const zid = op.zone, z = cs.zones[zid], meta = CP_ZONES[zid];
-  const cfg = { era: 'modern', zombies: cs.zombies, difficulty: cs.difficulty, realtime: !!cs.realtime, seed: Math.floor(cp_rand(cs) * 1073741824), campaign: true, zone: zid, op: op.kind,
+  const cfg = { era: 'modern', zombies: cs.zombies, difficulty: cs.difficulty, realtime: !!cs.realtime, weather: cs.weather || 'clear', seed: Math.floor(cp_rand(cs) * 1073741824), campaign: true, zone: zid, op: op.kind,
                 company: cs.company.filter((q) => q.men > 0).map((q) => ({ id: q.id, type: q.type, men: q.men, ammo: cp_ammo(q), name: q.name, call: q.call, type_name: CP_TYPES[q.type], vet: cp_vet(q) })),
                 places: meta.places, refuge_name: meta.refuge, layout: meta.layout };
   const held = (f) => cp_held_by(cs, f).length, left = (f) => Math.max(0, Math.min(2, held(f) - 1));
@@ -502,7 +506,7 @@ function cp_end_day(cs) {
       cp_log(cs, `Se está juntando una horda en el borde de ${CP_ZONES[t].name}. Mañana a la noche viene.`);
     }
   }
-  cs.day++; cs.traded = false; cs.fortified = false;
+  cs.day++; cs.traded = false; cs.fortified = false; cs.weather = cp_weather(cs);   // tomorrow's sky, known in the morning
   cp_heal(cs, false);
   // the first night: a horde comes up from the General Paz for Florida
   if (cs.day === 2 && cp_diff(cs).first && !cs.threat) {

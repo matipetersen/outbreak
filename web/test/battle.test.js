@@ -493,4 +493,16 @@ const placeMen = (b, s, x, y) => { s.anchor = [x, y]; s.path = []; for (const m 
   assert(!OB.bt_order_move(w, t.id, [[t.anchor[0], t.anchor[1] - 4]]) && !OB.bt_set(w, t.id, { stance: 'guard' }), 'in turns, not until the turn is over');
   assert.strictEqual(OB.bt_retreat(b, s.id), null);
 }
+{ // weather: rain covers noise and spoils the aim, fog shortens everyone's sight; random draws one from the battle's seed
+  const clear = mk({ objective: 'hold' }), rain = mk({ objective: 'hold', weather: 'rain' }), fog = mk({ objective: 'hold', weather: 'fog' });
+  assert(OB.bt_eye(fog, false) < OB.bt_eye(rain, false) && OB.bt_eye(rain, false) < OB.bt_eye(clear, false), 'fog hides most');
+  const n = (g) => { g.noises = []; OB.bt_noise(g, 5, 5, 10); return g.noises[0].r; };
+  assert(n(rain) < n(clear) && n(fog) === n(clear), 'rain covers noise');
+  const seen = (g) => OB.bt_visibility(g).reduce((a, v) => a + v, 0);
+  assert(seen(fog) < seen(clear), 'less of the map in sight');
+  const r1 = mk({ objective: 'hold', weather: 'random', seed: 11 }), r2 = mk({ objective: 'hold', weather: 'random', seed: 11 });
+  assert(['clear', 'rain', 'fog'].includes(r1.cfg.weather) && r1.cfg.weather === r2.cfg.weather, 'random, but the same for the same seed');
+  const kinds = new Set(); for (let seed = 1; seed <= 30; seed++) kinds.add(mk({ objective: 'hold', weather: 'random', seed }).cfg.weather);
+  assert.strictEqual(kinds.size, 3);
+}
 console.log('battle tests passed');

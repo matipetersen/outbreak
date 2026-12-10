@@ -52,6 +52,7 @@ function setup() {
     const pz = CONTENT.presets[setupCfg.zombies];
     group('The dead', 'zombies', Object.values(CONTENT.presets).map((z) => [z.id, z.name.split(' - ')[0], z.inspired_by]), () => pz.blurb + ' ' + bt_preset_note(pz));
     group('Pace', 'realtime', [[false, 'Turns', 'Orders, then ten seconds you watch'], [true, 'Real time', 'Runs on; pause to give orders']], null, true);
+    group('Weather', 'weather', [['clear', 'Clear', null], ['rain', 'Rain', 'Covers noise, spoils aim'], ['fog', 'Fog', 'Nobody sees far'], ['random', 'Random', null]], null, true);
     group('Difficulty', 'difficulty', ['easy', 'normal', 'hard'].map((d) => [d, d[0].toUpperCase() + d.slice(1), null]), null, true);
     w.append(el('h3', null, 'Seed (optional)'));
     const row = el('div', 'seed'), inp = el('input'); inp.type = 'number'; inp.placeholder = 'random'; inp.inputMode = 'numeric'; inp.value = setupCfg.seed === null ? '' : setupCfg.seed;
@@ -246,7 +247,8 @@ function renderStatus() {
   else if (b.phase === 'plan' && b.wave) wave = b.wave.inside ? `Next: ${b.wave.words} waking in the buildings` : `Next: ${b.wave.words} from the ${b.wave.sides.join(' and ')}`;
   st.innerHTML = '';
   if (b.cfg.paid_restock) goal += ` · Sum. ${(b.cfg.supplies || 0) - (b.spent || 0)}`;
-  st.append(el('div', 'bt-l1', [el('b', null, `Turn ${Math.min(b.turn, b.turns)}/${b.turns}`), ` · ${hh}:${mm} ${light} · `, el('b', null, goal)]), el('div', 'bt-l2', wave || (rt() ? (playing ? 'Real time: orders go out at once.' : 'Paused.') : playing ? 'Orders locked.' : '')));
+  const sky = b.cfg.weather && b.cfg.weather !== 'clear' ? ` ${b.cfg.weather}` : '';
+  st.append(el('div', 'bt-l1', [el('b', null, `Turn ${Math.min(b.turn, b.turns)}/${b.turns}`), ` · ${hh}:${mm} ${light}${sky} · `, el('b', null, goal)]), el('div', 'bt-l2', wave || (rt() ? (playing ? 'Real time: orders go out at once.' : 'Paused.') : playing ? 'Orders locked.' : '')));
 }
 
 // ---------------------------------------------------------------- the turn
@@ -476,6 +478,7 @@ function draw(now, alpha) {
   // fog: the map is known, the dead are only seen where your people can see
   for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (!vis[y * b.w + x]) { c.fillStyle = 'rgba(4,6,8,.55)'; c.fillRect(P(x), Q(y), ts + 0.5, ts + 0.5); }
   if (bt_dark(b)) { c.fillStyle = 'rgba(10,14,40,.22)'; c.fillRect(P(0), Q(0), b.w * ts, b.h * ts); }
+  drawWeather(now);
   // places that matter, over the fog so they are never lost: what to defend, whom to fetch, what to take
   if (b.refuge) place(b.refuge, `REFUGE ${Math.round(b.refuge.integrity)}%`, '#55b3c4', b.refuge.integrity < 50 && Math.sin(now / 160) > 0);
   (b.houses || []).forEach((h, i) => {
@@ -633,6 +636,25 @@ function drawOrders(s, col, on) {
   if (on && tag) {
     c.font = `${Math.max(9, Math.floor(ts * .5))}px ${MONO}`; c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(tag, P(s.anchor[0]), Q(s.anchor[1]) - ts * .9);
+  }
+}
+
+// Rain: slanted streaks drifting down; fog: pale banks that breathe.
+function drawWeather(now) {
+  const w = b.cfg.weather, c = ctx, { ts, ox, oy } = view, W = b.w * ts, H = b.h * ts, P = (x) => ox + x * ts, Q = (y) => oy + y * ts;
+  if (w === 'rain') {
+    c.strokeStyle = 'rgba(180,200,225,.55)'; c.lineWidth = 1.2; c.beginPath();
+    for (let i = 0; i < 140; i++) {
+      const x = ((i * 97.3 + now * 0.05) % W), y = ((i * 53.7 + now * 0.4) % H);
+      c.moveTo(P(0) + x, Q(0) + y); c.lineTo(P(0) + x - 3, Q(0) + y + 9);
+    }
+    c.stroke();
+    c.fillStyle = 'rgba(20,30,45,.12)'; c.fillRect(P(0), Q(0), W, H);
+  } else if (w === 'fog') {
+    for (let i = 0; i < 5; i++) {
+      const y = (i + 0.5) * H / 5, a = 0.12 + 0.06 * Math.sin(now / 1500 + i);
+      c.fillStyle = `rgba(200,205,210,${a.toFixed(3)})`; c.fillRect(P(0), Q(0) + y - H / 10, W, H / 5);
+    }
   }
 }
 
