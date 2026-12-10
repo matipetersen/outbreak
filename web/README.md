@@ -130,7 +130,7 @@ Engine: `src/campaign.js` (pure and deterministic like a battle, saved under `ou
   the districts they hold), *rescue* survivors who signalled, *defend* a district under threat (a night Hold against a horde,
   or a defence starting inside your buildings against a faction), or *rest*. Abandoning a threatened district, trading with
   the Unicenter folk and refitting do not take the day.
-* **The company persists**: the men a squad loses stay lost. Recruits fill the gaps; a new squad costs a recruit a man and
+* **The company persists**: the men a squad loses stay lost (some are only wounded, below). Recruits fill the gaps; a new squad costs a recruit a man and
   supplies; machine-gun teams need the armoury at Campo de Mayo. Pacheco (the Ford plant) is a depot, San Fernando's hospital
   gives recruits.
 * **Veterans** (`CP_RANKS`): a squad earns experience for every kill and every fight it comes back from (four for a win, two
