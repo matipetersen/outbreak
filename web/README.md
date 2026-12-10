@@ -130,6 +130,10 @@ Engine: `src/campaign.js` (pure and deterministic like a battle, saved under `ou
   the districts they hold), *rescue* survivors who signalled, *defend* a district under threat (a night Hold against a horde,
   or a defence starting inside your buildings against a faction), or *rest*. Abandoning a threatened district, trading with
   the Unicenter folk and refitting do not take the day.
+* **The dead of a place** (`CP_LOCALS`): the drowned crawl out of the river in Olivos, San Isidro, Tigre and Nordelta (a
+  third of the waves come up the bank), armoured soldiers walk Campo de Mayo, screaming patients San Fernando and San
+  Miguel, bloated ones the plants of Pacheco and Pilar, leapers the open ground of Don Torcuato, Escobar and Benavídez. The
+  district's panel says which.
 * **Weather**: the sky of the day shows on the map's top bar and every battle that day is fought under it (clear six days
   in ten, rain a quarter, fog the rest; `BT_WEATHER`). Rain covers noise (the dead hear 40% less) and spoils the aim; fog
   cuts everyone's sight, the living's and the dead's. Standalone battles let you pick it, or draw it from the seed.

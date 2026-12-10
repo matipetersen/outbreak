@@ -129,6 +129,7 @@ function renderPanel(p) {
   p.append(el('div', 'cp-zone', [el('b', null, z.name), el('span', 'cp-sub', ` · ${z.partido} · ${who} · ${DEAD_WORDS[st.dead]}`)]));
   const notes = [];
   if (z.feature) notes.push(CP_FEATURES[z.feature]);
+  if (CP_ZONE_LOCALS[sel]) notes.push(`Los muertos de acá: ${CP_LOCALS[CP_ZONE_LOCALS[sel]].es}`);
   if (owner && owner !== 'you' && CP_FACTIONS[owner].blurb) notes.push(CP_FACTIONS[owner].blurb);
   if (owner === 'enclave') notes.push(`Su buena voluntad: ${cs.rep.enclave}/4. Con cuatro, se suman a vos.`);
   if (CP.HOSTILE.includes(owner) && cs.truce[owner] >= cs.day) notes.push(`En paz con vos hasta el día ${cs.truce[owner] + 1}.`);

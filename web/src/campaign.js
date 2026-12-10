@@ -126,6 +126,18 @@ const CP_ZONES = {
     layout: { water: [[0, 0, 3, 10]], roads: [[5, 16, 23, 16], [14, 0, 14, 15]], fences: [[16, 18, 23, 18]], parks: [[17, 1, 22, 6]],
               bases: [[6, 3, 11, 8, 'e'], [16, 9, 21, 13, 'w'], [3, 19, 9, 23, 'e'], [15, 21, 21, 26, 'n']] } },
 };
+// The dead of a place: what the district was before shows in what walks it now (more of one kind of the special dead,
+// and the drowned that climb out of the river in the districts on the water).
+const CP_LOCALS = {
+  river: { mix: [['crawler', 4, 1]], water: true, es: 'Ahogados: salen del agua, arrastrándose.', en: 'The drowned crawl out of the water here.' },
+  barracks: { mix: [['brute', 3, 1]], es: 'Soldados muertos con chaleco: cuesta tirarlos.', en: 'Dead soldiers in body armour: hard to put down.' },
+  hospital: { mix: [['screamer', 3, 1]], es: 'Pacientes que gritan y llaman a los demás.', en: 'Dead patients who scream and call the others.' },
+  plant: { mix: [['bloater', 3, 1]], es: 'Hinchados de químicos: revientan.', en: 'Swollen with chemicals: they burst.' },
+  open: { mix: [['leaper', 3, 1]], es: 'Saltadores en el descampado.', en: 'Leapers on the open ground.' },
+};
+const CP_ZONE_LOCALS = { olivos: 'river', sanisidro: 'river', tigre: 'river', nordelta: 'river', sanfernando: 'hospital', sanmiguel: 'hospital',
+  campomayo: 'barracks', pacheco: 'plant', pilar: 'plant', dontorcuato: 'open', escobar: 'open', benavidez: 'open' };
+
 const CP_START = {
   florida: ['you', 0], martinez: ['enclave', 0], sanisidro: ['cult', 1], boulogne: ['raiders', 1], pacheco: ['raiders', 1],
   campomayo: ['military', 0], pilar: ['military', 1], olivos: [null, 1], martelli: [null, 2], munro: [null, 1],
@@ -302,7 +314,7 @@ function cp_battle_cfg(cs, op) {
   const zid = op.zone, z = cs.zones[zid], meta = CP_ZONES[zid];
   const cfg = { era: 'modern', zombies: cs.zombies, difficulty: cs.difficulty, realtime: !!cs.realtime, weather: cs.weather || 'clear', seed: Math.floor(cp_rand(cs) * 1073741824), campaign: true, zone: zid, op: op.kind,
                 company: cs.company.filter((q) => q.men > 0).map((q) => ({ id: q.id, type: q.type, men: q.men, ammo: cp_ammo(q), name: q.name, call: q.call, type_name: CP_TYPES[q.type], vet: cp_vet(q) })),
-                places: meta.places, refuge_name: meta.refuge, layout: meta.layout };
+                places: meta.places, refuge_name: meta.refuge, layout: meta.layout, locals: CP_LOCALS[CP_ZONE_LOCALS[zid]] || null };
   const held = (f) => cp_held_by(cs, f).length, left = (f) => Math.max(0, Math.min(2, held(f) - 1));
   const str = (f) => (cs.ai && cs.ai[f] ? cs.ai[f].str : 0);           // the people a faction gathered while you were busy
   const D = cp_diff(cs), diff = D.rivals;

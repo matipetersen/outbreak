@@ -477,6 +477,7 @@ function bt_new(cfg) {
   bt_seed_dead(b);
   bt_plan_wave(b);
   b.report = [bt_opening_line(b)];
+  if (b.cfg.locals && b.cfg.locals.en) b.report.push(b.cfg.locals.en);
   return b;
 }
 
@@ -628,11 +629,25 @@ function bt_pick_special(b) {
   const prof = bt_profile(b), boost = prof.mutates >= 1 ? 1 + 0.2 * b.turn : 1;
   const pairs = [['walker', 10]];
   for (const [id, w, first] of prof.specials) if (b.turn >= first && CONTENT.specials[id]) pairs.push([id, w * boost]);
+  for (const [id, w, first] of (b.cfg.locals && b.cfg.locals.mix) || []) if (b.turn >= first && CONTENT.specials[id]) pairs.push([id, w]);   // the dead of this place
   let total = 0;
   for (const p of pairs) total += p[1];
   let roll = bt_rand(b) * total;
   for (const p of pairs) { roll -= p[1]; if (roll <= 0) return p[0]; }
   return 'walker';
+}
+
+// A tile on the bank: open ground next to the water, away from your men.
+function bt_water_spot(b) {
+  const out = [];
+  for (let y = 1; y < b.h - 1; y++) for (let x = 1; x < b.w - 1; x++) {
+    const k = bt_idx(b, x, y);
+    if (b.tiles[k] === BTILE.WATER || bt_cost(b, k, 'z') === Infinity) continue;
+    if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => b.tiles[bt_idx(b, x + dx, y + dy)] === BTILE.WATER)) continue;
+    if (b.men.some((m) => Math.hypot(m.x - x, m.y - y) < 5)) continue;
+    out.push([x + 0.5, y + 0.5]);
+  }
+  return out.length ? out[Math.floor(bt_rand(b) * out.length)] : null;
 }
 
 function bt_spawn_zed(b, x, y, special) {
@@ -936,7 +951,7 @@ function bt_tick(b) {
     const p = b.pending[i];
     if (p.at > b.t) continue;
     b.pending.splice(i, 1);
-    const spot = bt_wave_spot(b, p.side, p.near);
+    const spot = (b.cfg.locals && b.cfg.locals.water && bt_rand(b) < 0.3 && bt_water_spot(b)) || bt_wave_spot(b, p.side, p.near);   // the drowned climb out of the river
     if (spot) bt_spawn_zed(b, spot[0], spot[1], p.special);
   }
   // the risen

@@ -373,4 +373,18 @@ const fakeBattle = (cs, victory, losses = 0) => ({ over: { victory }, kills: 5, 
   OB.cp_choose(m, { kind: 'rest' });
   assert(m.zones.munro.owner === 'raiders' && !m.zones.munro.fort, 'a district lost loses its walls');
 }
+{ // the dead of a place: armoured soldiers in Campo de Mayo, the drowned out of the river in Olivos
+  const cs = mk({});
+  const cfg = OB.cp_battle_cfg(cs, { kind: 'clear', zone: 'campomayo' });
+  assert(cfg.locals && cfg.locals.mix[0][0] === 'brute');
+  const count = (c, sp) => { let n = 0; for (let seed = 1; seed <= 6; seed++) { const b = OB.bt_new(Object.assign({}, c, { seed })); n += b.zeds.filter((z) => z.special === sp).length; } return n; };
+  assert(count(cfg, 'brute') > count(Object.assign({}, cfg, { locals: null }), 'brute') + 3, 'more of the armoured kind');
+  const ol = OB.cp_battle_cfg(cs, { kind: 'clear', zone: 'olivos' });
+  assert(ol.locals.water);
+  const b = OB.bt_new(ol), W = OB.BTILE.WATER;
+  const spot = OB.bt_water_spot(b);
+  assert(spot && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => b.tiles[OB.bt_idx(b, Math.floor(spot[0]) + dx, Math.floor(spot[1]) + dy)] === W), 'on the bank');
+  assert(b.report.some((l) => /drowned/.test(l)), 'the battle says so');
+  assert(!OB.cp_battle_cfg(cs, { kind: 'clear', zone: 'munro' }).locals, 'an ordinary barrio has the ordinary dead');
+}
 console.log('campaign tests passed');
