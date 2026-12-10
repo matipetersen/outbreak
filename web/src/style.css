@@ -252,3 +252,7 @@ p.note { color: var(--muted); font-size: 13px; margin: 8px 0; }
 .cp-squad b { display: block; font-size: 12px; } .cp-squad small { font-size: 11px; color: var(--muted); }
 .cp-toast { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); padding: 10px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--danger); z-index: 7; max-width: calc(100% - 24px); }
 .cp-over { padding: 28px 18px; overflow-y: auto; }
+/* ---------- the guide for a first battle */
+.bt-coach { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; padding: 9px 11px; border-radius: 10px; background: rgba(85,179,196,.1); border: 1px solid var(--info); font-size: 13px; line-height: 1.4; }
+.bt-coach .bt-ctext { flex: 1; } .bt-coach small { display: block; font: 10px var(--mono); color: var(--info); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 2px; }
+.bt-coach .bt-seg { flex: none; min-height: 34px; padding: 6px 10px; }

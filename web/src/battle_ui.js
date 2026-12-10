@@ -18,6 +18,7 @@ const TILE_COL = { 0: '#16241a', 1: '#262d30', 2: '#1b2225', 3: '#394249', 4: '#
 const TILE_SPR = { 0: ['grass_a', 'grass_b'], 1: ['road'], 2: ['floor_a', 'floor_b'], 3: ['wall'], 4: ['tree', 'tree_b'], 5: ['brush'], 6: ['rubble'], 7: ['fence'], 8: ['water'], 9: ['floor_a'], 10: ['wall'], 11: ['floor_a'] };
 
 let b = null, sel = null, mode = null, speed = 2, playing = false, cardsAt = 0, lastT = 0, acc = 0, prev = new Map(), fxs = [], decals = [], vis = null, report = [], sndAt = 0;
+let coach = null;                                                       // the guide for a first battle, while it runs (see bt_coach)
 let cv = null, ctx = null, view = { ox: 0, oy: 0, ts: 16 }, drag = null, raf = 0, setupCfg = null, ro = null;
 
 // ---------------------------------------------------------------- setup screen
@@ -120,11 +121,26 @@ const T = (en, es) => (b && bt_es(b) ? es : en);
 const WAVE_ES = { 'a few': 'unos pocos', 'a crowd': 'un montón', 'a horde': 'una horda', 'a tide': 'una marea' }, SIDE_ES = { north: 'norte', west: 'oeste', east: 'este' };
 const WEATHER_ES = { rain: 'lluvia', fog: 'niebla' };
 
+// The guide is shown once in English (skirmish) and once in castellano (campaign); the menu brings it back.
+const coachKey = () => 'outbreak.coached.' + (bt_es(b) ? 'es' : 'en');
+const coached = () => !!UI.lsGet(coachKey(), false);
+function coachBox() {
+  if (!coach || b.over) return null;
+  const c = bt_coach(b, coach);
+  if (!c) { if (coach.i >= BT_COACH.length) { UI.lsSet(coachKey(), true); coach = null; } return null; }
+  const box = el('div', 'bt-coach', [el('div', 'bt-ctext', [el('small', null, `${T('Guide', 'Guía')} ${c.step}/${c.of}`), c.text])]);
+  if (c.ok) box.append(btn('bt-seg', T('OK', 'Entendido'), () => { coach.ok[c.id] = true; renderPanel(); }));
+  box.append(btn('bt-seg', '×', () => { UI.lsSet(coachKey(), true); coach = null; renderPanel(); }));
+  box.lastChild.setAttribute('aria-label', T('Close the guide', 'Cerrar la guía'));
+  return box;
+}
+
 // ---------------------------------------------------------------- the battle screen
 function resume() { const saved = bt_load(); if (saved) start(saved); else UI.showTitle(); }
 
 function start(battle) {
   b = battle; sel = (b.squads.find((s) => bt_mine(s) && s.men.length) || {}).id || null; mode = null; playing = false; prev = new Map(); fxs = []; decals = []; report = b.report.slice();
+  coach = !coached() && b.turn === 1 && b.phase === 'plan' ? { i: 0, picked: false, ok: {} } : null;   // once in each language, in the first battle
   UI.hideAll();
   const s = $('#battle'); s.hidden = false; s.innerHTML = '';
   s.append(el('div', 'bt-top', [el('div', 'bt-status', ''), btn('bt-menu', T('Menu', 'Menú'), openMenu)]));
@@ -169,6 +185,7 @@ function renderPanel(into) {
   const p = into || $('#battle .bt-panel'); p.innerHTML = '';
   renderStatus();
   if (b.over) return;
+  const cb = coachBox(); if (cb) p.append(cb);
   // squad cards (read-only while the turn plays)
   const cards = el('div', 'bt-cards');
   b.squads.filter(bt_mine).forEach((s, i) => {
@@ -180,7 +197,7 @@ function renderPanel(into) {
       s.ammo_max ? bar(s.ammo / s.ammo_max, '#d99a2b') : el('div', 'bt-bar none'), bar(s.morale / 100, s.state === 'broken' ? '#e2573f' : s.state === 'shaken' ? '#d4a52a' : '#58b878'),
       el('div', 'bt-cstate', `${stateWord(s)}${bt_settled(b, s) ? T(' · hidden', ' · oculta') : bt_sneaking(b, s) ? T(' · sneaking', ' · sigilosa') : ''}${b.civs.some((q) => q.follow === s.id) ? ` · +${b.civs.filter((q) => q.follow === s.id).length} ${T('survivors', 'vecinos')}` : ''}${s.path.length ? T(' · moving', ' · en marcha') : ''}${s.ability ? ' · ' + T(s.ability.kind, ABILITY_ES[s.ability.kind] || s.ability.kind) : ''}`));
     c.querySelector('.bt-dot').style.background = SQUAD_COL[i % SQUAD_COL.length];
-    c.addEventListener('click', () => { if (playing && !rt()) return; sel = s.id; mode = null; renderPanel(); });
+    c.addEventListener('click', () => { if (playing && !rt()) return; sel = s.id; mode = null; if (coach) coach.picked = true; renderPanel(); });
     cards.append(c);
   });
   p.append(cards);
@@ -318,6 +335,8 @@ function refresh() {
   cardsAt = now;
   const p = $('#battle .bt-panel'); if (!p) return;
   const tmp = el('div'); renderPanel(tmp);
+  const oc = p.querySelector('.bt-coach'), nc = tmp.querySelector('.bt-coach');
+  if (oc && nc) oc.replaceWith(nc); else if (nc) p.prepend(nc); else if (oc) oc.remove();
   for (const cls of ['.bt-cards', '.bt-feed']) {
     const old = p.querySelector(cls), nu = tmp.querySelector(cls);
     if (old && nu) old.replaceWith(nu); else if (nu && !old) p.querySelector('.bt-cards') && p.querySelector('.bt-cards').after(nu);
@@ -359,7 +378,8 @@ function openMenu() {
     el('div', null, 'Take the town: a base (A to D) is yours after four seconds with your men inside and nobody else, living or dead. Blue outline: yours. Red: theirs. Bases you hold restock your ammunition. Hold all of them through a whole turn to win.'),
   ]));
   const m = el('div', 'menu');
-  m.append(btn('btn main', T('Back to the battle', 'Volver a la batalla'), close), btn('btn', T('Save and quit', 'Guardar y salir'), () => { if (b.phase === 'plan' || rt()) bt_save(b); leave(); }),
+  m.append(btn('btn main', T('Back to the battle', 'Volver a la batalla'), close),
+    btn('btn', T('Show the guide again', 'Ver la guía de nuevo'), () => { coach = { i: 0, picked: false, ok: {} }; close(); renderPanel(); }), btn('btn', T('Save and quit', 'Guardar y salir'), () => { if (b.phase === 'plan' || rt()) bt_save(b); leave(); }),
     b.cfg.campaign ? btn('btn danger', 'Retirarse', () => {             // in a campaign, a retreat is a lost battle: the dead stay dead
       bt_delete_save(); b.over = { victory: false, title: 'Retirada', text: 'Sacaste a tu gente.', summary: bt_summary(b) }; backToMap();
     }) : btn('btn danger', 'Abandon the battle', () => { bt_delete_save(); leave(); }));
@@ -410,7 +430,7 @@ function bindInput() {
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     drag = { id: e.pointerId, sx: x, sy: y, pts: [], squad: null, moved: false };
     const s = squadAt(x, y);
-    if (s && mode !== 'ability' && mode !== 'face') { drag.squad = s.id; if (sel !== s.id) { sel = s.id; renderPanel(); } }
+    if (s && mode !== 'ability' && mode !== 'face') { drag.squad = s.id; if (coach && !coach.picked) { coach.picked = true; renderPanel(); } if (sel !== s.id) { sel = s.id; renderPanel(); } }
   });
   cv.addEventListener('pointermove', (e) => {
     if (!drag || drag.id !== e.pointerId) return;

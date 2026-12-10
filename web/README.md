@@ -106,6 +106,10 @@ is plain JSON, so a saved battle goes on exactly as it would have). Front-end: `
   and nobody (the dead or the rivals) notices them until close. Moving gives them away.
 * **What you see while planning**: the next wave and where it comes in (red marks on the edge), and a red arrow on every
   zombie you can see, pointing where it is going.
+* **The guide** (`BT_COACH`, `bt_coach`): the first battle (once in English, once in the campaign's castellano) shows six
+  steps over the squad cards: pick a squad, give it a route, what the stances do, run the turn, how to read the status line
+  and the report, and what the objective asks. A step waits for what it asks, for an OK, or for the turn to move on without
+  it; the × closes it for good, and the battle menu brings it back.
 
 ## Campaign: Zona Norte (web only)
 

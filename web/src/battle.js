@@ -1675,6 +1675,42 @@ function bt_summary_es(b) {
   return lines;
 }
 
+// ---------------------------------------------------------------- the guide for a first battle
+// A handful of steps, each shown until it is done: by what the player does (picking a squad, giving it a route, running
+// the turn) or by an OK (st.ok). `st` is the screen's own record: { i, picked, ok: {} }. Returns the step to show, or null.
+const BT_COACH = [
+  { id: 'pick', done: (b, st) => st.picked || b.squads.some((s) => bt_mine(s) && s.path.length) || b.turn > 1 || (b.cfg.realtime && b.phase === 'resolve'),
+    en: () => 'These are your squads. Tap one: its card below, or its men on the map.', es: () => 'Estas son tus escuadras. Tocá una: su tarjeta, abajo, o sus hombres en el mapa.' },
+  { id: 'move', done: (b) => b.squads.some((s) => bt_mine(s) && s.path.length) || b.turn > 1 || (b.cfg.realtime && b.phase === 'resolve'),
+    en: () => 'Now tap the map where it should go, or drag a route from it.', es: () => 'Ahora tocá el mapa donde querés mandarla, o arrastrá un camino desde ella.' },
+  { id: 'how', ok: true, done: (b) => b.turn > 1 || (b.cfg.realtime && b.phase === 'resolve'),
+    en: () => 'The buttons below set how it fights and moves. Fire at will kills, but every shot is noise, and noise brings the dead. Sneak is slow, and nobody notices them. Give every squad its orders.',
+    es: () => 'Los botones de abajo dicen cómo pelea y cómo se mueve. Fuego a discreción mata, pero cada tiro es ruido, y el ruido trae muertos. Sigilo es lento, y nadie los nota. Dale órdenes a cada escuadra.' },
+  { id: 'go', done: (b) => b.turn > 1 || (b.cfg.realtime && b.phase === 'resolve'),
+    en: (b) => (b.cfg.realtime ? 'When you are ready, START. The battle runs on by itself; pause it whenever you want to give orders.' : 'When they all have orders, EXECUTE. Ten seconds play out and you cannot change anything until they end.'),
+    es: (b) => (b.cfg.realtime ? 'Cuando estés, EMPEZAR. La batalla corre sola; pausala cuando quieras dar órdenes.' : 'Cuando todas tengan órdenes, EJECUTAR. Se juegan diez segundos y no podés cambiar nada hasta que terminen.') },
+  { id: 'read', ok: true, when: (b) => b.turn > 1 || (b.cfg.realtime && b.t > 40),
+    en: () => 'Up top: the turn, the hour and how the objective stands; under it, what the next wave is and where it comes in (the red marks on the edge). What happened is in the report under the orders.',
+    es: () => 'Arriba: el turno, la hora y cómo va el objetivo; debajo, qué trae la próxima oleada y por dónde entra (las marcas rojas en el borde). Lo que pasó está en el parte, debajo de las órdenes.' },
+  { id: 'goal', ok: true, when: (b) => b.turn > 1 || (b.cfg.realtime && b.t > 40),
+    en: (b) => (b.objective === 'hold' ? 'Get men into the REFUGE and keep the dead out of it. Shield squads build barricades on the doors; your own people climb them, the dead have to break them.'
+      : b.objective === 'rescue' ? 'Send a squad to the door of a house marked SURVIVORS. They come out and follow it, slowly; lead them to the EXIT. The hammering draws the dead.'
+      : 'A base is yours after four seconds with your men inside and nobody else. Clear the dead out of it first: shoot from the door, or go in hand to hand with Hold ground.'),
+    es: (b) => (b.objective === 'hold' ? 'Meté gente en el REFUGIO y que no entren los muertos. Los escuderos ponen barricadas en las puertas: los tuyos las trepan, los muertos las tienen que romper.'
+      : b.objective === 'rescue' ? 'Mandá una escuadra a la puerta de una casa marcada VECINOS. Salen y la siguen, despacio; llevalos a la SALIDA. El ruido atrae a los muertos.'
+      : 'Una base es tuya después de cuatro segundos con tus hombres adentro y nadie más. Primero sacá a los muertos: tirá desde la puerta, o entrá cuerpo a cuerpo con Mantener la línea.') },
+];
+function bt_coach(b, st) {
+  st.ok = st.ok || {};
+  while (st.i < BT_COACH.length) {
+    const c = BT_COACH[st.i];
+    if ((c.ok && st.ok[c.id]) || (c.done && c.done(b, st))) { st.i++; continue; }
+    if (c.when && !c.when(b, st)) return null;
+    return { id: c.id, ok: !!c.ok, text: bt_L(b, c.en(b), c.es(b)), step: st.i + 1, of: BT_COACH.length };
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------- what the player can see
 function bt_visibility(b) {
   const vis = new Uint8Array(b.w * b.h), dark = bt_dark(b);
