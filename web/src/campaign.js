@@ -250,6 +250,12 @@ function cp_reload(cs, id) {
   return null;
 }
 
+// How much ammunition the company carries, as a share of full (squads that fight hand to hand do not count).
+function cp_company_ammo(cs) {
+  const qs = cs.company.filter((q) => q.men > 0 && cp_ammo_max(q));
+  return qs.length ? qs.reduce((a, q) => a + cp_ammo(q), 0) / qs.reduce((a, q) => a + cp_ammo_max(q), 0) : 1;
+}
+
 // Raise a new squad: recruits for every man, and supplies for their weapons. Machine guns need the armoury.
 function cp_raise_cost(type) { return { recruits: BT_TYPES[type].men, supplies: BT_ARMY.cost[type] * 2 }; }
 function cp_raise(cs, type) {
@@ -525,7 +531,7 @@ function cp_end_day(cs) {
   cp_heal(cs, false);
   // the first night: a horde comes up from the General Paz for Florida
   if (cs.day === 2 && cp_diff(cs).first && !cs.threat) {
-    cs.threat = { zone: 'florida', by: 'dead' };
+    cs.threat = { zone: 'florida', by: 'dead' }; cs.weather = 'clear';   // the first night is hard enough under a clear sky
     cp_log(cs, 'Una horda sube desde la General Paz, derecho a Florida. Hoy a la noche llega.');
   }
   // the outbreak gets worse: every few days the empty districts fill up

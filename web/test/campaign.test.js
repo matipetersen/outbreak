@@ -450,4 +450,12 @@ const fakeBattle = (cs, victory, losses = 0) => ({ over: { victory }, kills: 5, 
   const sk = OB.bt_new({ objective: 'hold', seed: 3 });
   assert(english.test(sk.report[0]), 'a skirmish still speaks English');
 }
+{ // the company's ammunition, which nothing restocks by itself: the map warns when it is low
+  const cs = mk({});
+  assert.strictEqual(OB.cp_company_ammo(cs), 1);
+  for (const q of cs.company) q.ammo = 0;
+  assert.strictEqual(OB.cp_company_ammo(cs), 0);
+  cs.supplies = 10; OB.cp_reload(cs, cs.company[0].id);
+  assert(OB.cp_company_ammo(cs) > 0 && OB.cp_company_ammo(cs) < 0.4);
+}
 console.log('campaign tests passed');

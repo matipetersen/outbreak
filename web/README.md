@@ -140,7 +140,15 @@ Engine: `src/campaign.js` (pure and deterministic like a battle, saved under `ou
   district's panel says which.
 * **Weather**: the sky of the day shows on the map's top bar and every battle that day is fought under it (clear six days
   in ten, rain a quarter, fog the rest; `BT_WEATHER`). Rain covers noise (the dead hear 40% less) and spoils the aim; fog
-  cuts everyone's sight, the living's and the dead's. Standalone battles let you pick it, or draw it from the seed.
+  cuts everyone's sight, the living's and the dead's (to 70%: four tiles in the dark instead of five). The first night of a
+  campaign is always clear. Tuned on a night defence by a company worn down the day before (passive bot, normal): clear
+  24/24, rain 24/24, fog 22/24; at the first cut (fog 55% sight, rain 85% aim) fog was 13/24 and rain 18/24. Standalone
+  battles let you pick it, or draw it from the seed.
+* **Ammunition is the campaign's real clock**: nothing restocks by itself, a company that fires at will empties every
+  squad in one battle, a full reload of four squads costs about eight supplies, and the districts pay two or three a day.
+  The map warns (`cp_company_ammo`) when the company is under 40%. Measured with a bot that fires at will and reloads to
+  70% when it can: easy wins 5 of 6 (three through the last night, days 16 to 33); normal loses half its campaigns by day
+  five, every one of them fought with empty magazines (the same defence of Florida with full ones: 12/12, in any weather).
 * **Pace**: turns (as designed) or real time with pause, chosen when the campaign starts and switchable from its menu.
 * **The company persists**: the men a squad loses stay lost (some are only wounded, below). Recruits fill the gaps; a new squad costs a recruit a man and
   supplies; machine-gun teams need the armoury at Campo de Mayo. Pacheco (the Ford plant) is a depot, San Fernando's hospital

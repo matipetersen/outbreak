@@ -141,6 +141,8 @@ function renderPanel(p) {
   // what can be done here today, and what can be done anywhere
   const ops = cp_ops(cs), here = ops.filter((o) => o.zone === sel), always = ops.filter((o) => !o.zone);
   const box = el('div', 'cp-ops');
+  const ammo = cp_company_ammo(cs);                                     // nothing restocks by itself: going out empty is a night fought hand to hand
+  if (ammo < 0.4) box.append(el('p', 'note cp-warn', `La compañía tiene ${Math.round(100 * ammo)}% de munición. Recargá en Reorganizar antes de salir, o se pelea a culatazos.`));
   for (const op of here.concat(always)) {
     const w = cp_op_words(cs, op);
     const b = el('button', 'choice' + (op.kind === 'defend' ? ' cp-urgent' : ''), [el('b', null, w.title), el('small', null, w.sub)]); b.type = 'button';

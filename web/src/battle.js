@@ -634,8 +634,8 @@ function bt_dark(b) { const h = bt_hour(b) % 24; return h >= 19.5 || h < 6; }
 // The weather of a battle. Rain covers noise (the dead hear less) and spoils the aim; fog hides everyone from everyone.
 const BT_WEATHER = {
   clear: { name: 'clear', sight: 1, noise: 1, acc: 1, zsight: 1 },
-  rain: { name: 'rain', sight: 0.8, noise: 0.6, acc: 0.85, zsight: 0.8 },
-  fog: { name: 'fog', sight: 0.55, noise: 1, acc: 0.9, zsight: 0.6 },
+  rain: { name: 'rain', sight: 0.85, noise: 0.6, acc: 0.9, zsight: 0.8 },
+  fog: { name: 'fog', sight: 0.7, noise: 1, acc: 0.95, zsight: 0.65 },   // in the dark: four tiles instead of five
 };
 const bt_weather = (b) => BT_WEATHER[b.cfg.weather] || BT_WEATHER.clear;
 // How far the living see: eight tiles by day, five in the dark, less in rain or fog.
