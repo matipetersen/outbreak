@@ -133,7 +133,7 @@ const fakeBattle = (cs, victory, losses = 0) => ({ over: { victory }, kills: 5, 
   assert(fo.length === 1 && fo[0].finale && OB.cp_op_words(w, fo[0]).title === 'La última noche');
   const lose = JSON.parse(JSON.stringify(w)), cfg = OB.cp_choose(w, fo[0]).battle;
   assert(cfg.finale && cfg.objective === 'hold' && cfg.turns === 10);
-  assert(OB.bt_new(cfg).report.some((l) => /last night/.test(l)));
+  assert(OB.bt_new(cfg).report.some((l) => /última noche/.test(l)));
   OB.cp_finish_battle(w, fakeBattle(w, true));
   assert(w.over && w.over.victory && w.over.title === 'Zona Norte', 'the last night held: the zona norte is yours');
   // lost: the tide goes past Florida through two barrios, and comes back when there are ten again
@@ -293,7 +293,7 @@ const fakeBattle = (cs, victory, losses = 0) => ({ over: { victory }, kills: 5, 
   const costly = hold(1, 50, 1);
   assert.strictEqual(costly.b.over.margin, 'costly'); assert(costly.cs.log.some((l) => /golpeada/.test(l.text)));
   const bare = hold(1, 8, 3);
-  assert.strictEqual(bare.b.over.margin, 'barely'); assert(/barely/.test(bare.b.over.title) && /3 of the dead inside/.test(bare.b.over.text));
+  assert.strictEqual(bare.b.over.margin, 'barely'); assert(/de milagro/.test(bare.b.over.title) && /3 muertos adentro/.test(bare.b.over.text) && /El refugio \(Gimnasio de la escuela\)/.test(bare.b.over.text));
   assert(bare.cs.log.some((l) => /de milagro/.test(l.text) && /3 muertos adentro \(Gimnasio de la escuela, al 8%\)/.test(l.text)), 'the campaign says what happened');
   assert(bare.cs.zones.florida.dead === bare.dead + 1 && !bare.cs.over, 'Florida is scarred, but the campaign goes on');
   // the same night, held cleanly, leaves more behind than the one held by a hair
@@ -419,7 +419,7 @@ const fakeBattle = (cs, victory, losses = 0) => ({ over: { victory }, kills: 5, 
   const b = OB.bt_new(ol), W = OB.BTILE.WATER;
   const spot = OB.bt_water_spot(b);
   assert(spot && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => b.tiles[OB.bt_idx(b, Math.floor(spot[0]) + dx, Math.floor(spot[1]) + dy)] === W), 'on the bank');
-  assert(b.report.some((l) => /drowned/.test(l)), 'the battle says so');
+  assert(b.report.some((l) => /Ahogados/.test(l)), 'the battle says so');
   assert(!OB.cp_battle_cfg(cs, { kind: 'clear', zone: 'munro' }).locals, 'an ordinary barrio has the ordinary dead');
 }
 { // a full company of five takes the field whatever the skirmish budget says: the campaign pays in recruits and supplies
@@ -429,5 +429,25 @@ const fakeBattle = (cs, victory, losses = 0) => ({ over: { victory }, kills: 5, 
   assert(OB.bt_forces_cost(cs.company.map((q) => q.type)) > OB.BT_ARMY.budget, 'over the skirmish budget');
   const b = OB.bt_new(OB.cp_choose(cs, OB.cp_ops(cs).find((o) => o.kind === 'clear')).battle);
   assert.strictEqual(b.squads.filter(OB.bt_mine).length, 5);
+}
+{ // a campaign battle speaks castellano: nothing it reports, from the first line to the summary, comes out in English
+  const english = /\b(the|is|are|was|were|you|your|they|squads?|turns?)\b/i, seen = [];
+  const ops = [{ kind: 'clear', zone: 'munro' }, { kind: 'assault', zone: 'martinez', by: 'raiders' }, { kind: 'defend', zone: 'florida', by: 'dead' }, { kind: 'defend', zone: 'olivos', by: 'military' }, { kind: 'rescue', zone: 'munro' }];
+  for (const [i, op] of ops.entries()) {
+    const cs = mk({ seed: 20 + i });
+    cs.zones.olivos.owner = 'you'; cs.zones.martinez.owner = 'raiders'; cs.zones.munro.survivors = 2;
+    const cfg = OB.cp_battle_cfg(cs, op);
+    assert.strictEqual(cfg.lang, 'es');
+    const b = OB.bt_new(cfg);
+    for (let t = 0; t < 14 && !b.over; t++) {
+      for (const q of b.squads.filter(OB.bt_mine)) if (q.men.length) { OB.bt_set(b, q.id, { stance: t % 3 ? 'fire' : 'guard' }); OB.bt_order_move(b, q.id, [[12, 8 + t]]); }
+      OB.bt_run_turn(b);
+    }
+    assert(b.over, op.kind);
+    for (const l of b.report.concat([b.over.title, b.over.text], b.over.summary)) { seen.push(l); assert(!english.test(l), `English in a campaign battle (${op.kind}): ${l}`); }
+  }
+  assert(seen.length > 40);
+  const sk = OB.bt_new({ objective: 'hold', seed: 3 });
+  assert(english.test(sk.report[0]), 'a skirmish still speaks English');
 }
 console.log('campaign tests passed');

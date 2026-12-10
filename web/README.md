@@ -110,7 +110,7 @@ is plain JSON, so a saved battle goes on exactly as it would have). Front-end: `
 ## Campaign: Zona Norte (web only)
 
 **Campaña: Zona Norte** on the title screen: the northern suburbs of Buenos Aires in 2026, fought with the Battle mode. Its
-screens, events and names are in Rioplatense Spanish (the battle screen itself stays in English, like the rest of the game).
+screens, events and names are in Rioplatense Spanish, and so are its battles: the campaign sets `cfg.lang: 'es'`, and the battle engine (`bt_L`, `BT_ES`) and screen (`T`) write every report, result, summary, order, hint and help line in castellano. Skirmishes stay in English, like the rest of the game. A test plays campaign battles of every kind to the end and fails on any English line.
 Every district's clear/assault/defence battles are fought on a drawn map of it (`layout` in `CP_ZONES`, painted by
 `bt_paint_layout`): the river where it is, the avenues, the rail lines, parks, and only its four places as the buildings
 A to D (Puerto de Olivos and Estación Maipú with the Tren de la Costa in Olivos, the cathedral and the Hipódromo above the

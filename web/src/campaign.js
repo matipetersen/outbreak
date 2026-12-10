@@ -313,7 +313,7 @@ const CP_WEATHER_WORDS = { clear: 'despejado', rain: 'lluvia', fog: 'niebla' };
 // The battle an operation is fought as: your company, the district's drawn map and places, the enemy it belongs to.
 function cp_battle_cfg(cs, op) {
   const zid = op.zone, z = cs.zones[zid], meta = CP_ZONES[zid];
-  const cfg = { era: 'modern', zombies: cs.zombies, difficulty: cs.difficulty, realtime: !!cs.realtime, weather: cs.weather || 'clear', seed: Math.floor(cp_rand(cs) * 1073741824), campaign: true, zone: zid, op: op.kind,
+  const cfg = { era: 'modern', lang: 'es', zombies: cs.zombies, difficulty: cs.difficulty, realtime: !!cs.realtime, weather: cs.weather || 'clear', seed: Math.floor(cp_rand(cs) * 1073741824), campaign: true, zone: zid, op: op.kind,
                 company: cs.company.filter((q) => q.men > 0).map((q) => ({ id: q.id, type: q.type, men: q.men, ammo: cp_ammo(q), name: q.name, call: q.call, type_name: CP_TYPES[q.type], vet: cp_vet(q) })),
                 places: meta.places, refuge_name: meta.refuge, layout: meta.layout, locals: CP_LOCALS[CP_ZONE_LOCALS[zid]] || null };
   const held = (f) => cp_held_by(cs, f).length, left = (f) => Math.max(0, Math.min(2, held(f) - 1));

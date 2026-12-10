@@ -115,6 +115,10 @@ function bt_preset_note(p) {
 
 // Real time with pause: the turns run on by themselves, orders can be given at any moment, and the big button pauses.
 const rt = () => !!(b && b.cfg.realtime);
+// The battle's language: a campaign battle speaks castellano (cfg.lang, see bt_es in battle.js).
+const T = (en, es) => (b && bt_es(b) ? es : en);
+const WAVE_ES = { 'a few': 'unos pocos', 'a crowd': 'un montón', 'a horde': 'una horda', 'a tide': 'una marea' }, SIDE_ES = { north: 'norte', west: 'oeste', east: 'este' };
+const WEATHER_ES = { rain: 'lluvia', fog: 'niebla' };
 
 // ---------------------------------------------------------------- the battle screen
 function resume() { const saved = bt_load(); if (saved) start(saved); else UI.showTitle(); }
@@ -123,7 +127,7 @@ function start(battle) {
   b = battle; sel = (b.squads.find((s) => bt_mine(s) && s.men.length) || {}).id || null; mode = null; playing = false; prev = new Map(); fxs = []; decals = []; report = b.report.slice();
   UI.hideAll();
   const s = $('#battle'); s.hidden = false; s.innerHTML = '';
-  s.append(el('div', 'bt-top', [el('div', 'bt-status', ''), btn('bt-menu', 'Menu', openMenu)]));
+  s.append(el('div', 'bt-top', [el('div', 'bt-status', ''), btn('bt-menu', T('Menu', 'Menú'), openMenu)]));
   const field = el('div', 'bt-field'); cv = el('canvas'); field.append(cv); s.append(field);
   s.append(el('div', 'bt-panel'));
   ctx = cv.getContext('2d');
@@ -156,7 +160,8 @@ function resize() {
 }
 
 // ---------------------------------------------------------------- the panel: squads, their orders, the turn button
-function stateWord(s) { return !s.men.length ? 'lost' : s.state === 'broken' ? 'broken' : s.state === 'shaken' ? 'shaken' : 'steady'; }
+function stateWord(s) { return !s.men.length ? T('lost', 'perdida') : s.state === 'broken' ? T('broken', 'quebrada') : s.state === 'shaken' ? T('shaken', 'nerviosa') : T('steady', 'firme'); }
+const ABILITY_ES = { lure: 'bengala', barricade: 'barricada' };
 function bar(frac, col) { const t = el('div', 'bt-bar'), f = el('div', 'bt-fill'); f.style.width = Math.round(100 * Math.max(0, Math.min(1, frac))) + '%'; f.style.background = col; t.append(f); return t; }
 
 function renderPanel(into) {
@@ -173,7 +178,7 @@ function renderPanel(into) {
     const pips = '●'.repeat(s.men.length) + '○'.repeat(Math.max(0, st.men - s.men.length));
     c.append(el('div', 'bt-cname', [el('span', 'bt-dot'), s.call || s.name]), el('div', 'bt-ctype', (s.type_name || BT_ERAS[b.era].names[s.type]) + (s.vet ? ' ' + '★'.repeat(s.vet) : '')), el('div', 'bt-pips', pips),
       s.ammo_max ? bar(s.ammo / s.ammo_max, '#d99a2b') : el('div', 'bt-bar none'), bar(s.morale / 100, s.state === 'broken' ? '#e2573f' : s.state === 'shaken' ? '#d4a52a' : '#58b878'),
-      el('div', 'bt-cstate', `${stateWord(s)}${bt_settled(b, s) ? ' · hidden' : bt_sneaking(b, s) ? ' · sneaking' : ''}${b.civs.some((q) => q.follow === s.id) ? ` · +${b.civs.filter((q) => q.follow === s.id).length} survivors` : ''}${s.path.length ? ' · moving' : ''}${s.ability ? ' · ' + s.ability.kind : ''}`));
+      el('div', 'bt-cstate', `${stateWord(s)}${bt_settled(b, s) ? T(' · hidden', ' · oculta') : bt_sneaking(b, s) ? T(' · sneaking', ' · sigilosa') : ''}${b.civs.some((q) => q.follow === s.id) ? ` · +${b.civs.filter((q) => q.follow === s.id).length} ${T('survivors', 'vecinos')}` : ''}${s.path.length ? T(' · moving', ' · en marcha') : ''}${s.ability ? ' · ' + T(s.ability.kind, ABILITY_ES[s.ability.kind] || s.ability.kind) : ''}`));
     c.querySelector('.bt-dot').style.background = SQUAD_COL[i % SQUAD_COL.length];
     c.addEventListener('click', () => { if (playing && !rt()) return; sel = s.id; mode = null; renderPanel(); });
     cards.append(c);
@@ -187,28 +192,28 @@ function renderPanel(into) {
   if (playing && !rt()) {
     const row = el('div', 'bt-row');
     for (const v of [1, 2, 4]) row.append(btn('bt-seg' + (speed === v ? ' on' : ''), `x${v}`, () => { speed = v; renderPanel(); }));
-    row.append(btn('bt-seg', 'Skip', skip));
+    row.append(btn('bt-seg', T('Skip', 'Saltar'), skip));
     p.append(row, el('div', 'bt-feed', report.slice(-4).map((l) => el('div', null, l))));
     return;
   }
   const s = b.squads.find((q) => q.id === sel);
   if (s && s.men.length) {
     const row = el('div', 'bt-row');
-    row.append(btn('bt-seg' + (s.stance === 'fire' ? ' on' : ''), 'Fire at will', () => { bt_set(b, s.id, { stance: 'fire' }); renderPanel(); }),
-      btn('bt-seg' + (s.stance === 'hold' ? ' on' : ''), 'Hold fire', () => { bt_set(b, s.id, { stance: 'hold' }); renderPanel(); }),
-      btn('bt-seg' + (s.stance === 'melee' ? ' on' : ''), 'Charge', () => { bt_set(b, s.id, { stance: 'melee' }); renderPanel(); }),
-      btn('bt-seg' + (s.stance === 'guard' ? ' on' : ''), 'Hold ground', () => { bt_set(b, s.id, { stance: 'guard' }); renderPanel(); }));
+    row.append(btn('bt-seg' + (s.stance === 'fire' ? ' on' : ''), T('Fire at will', 'Fuego a discreción'), () => { bt_set(b, s.id, { stance: 'fire' }); renderPanel(); }),
+      btn('bt-seg' + (s.stance === 'hold' ? ' on' : ''), T('Hold fire', 'No tirar'), () => { bt_set(b, s.id, { stance: 'hold' }); renderPanel(); }),
+      btn('bt-seg' + (s.stance === 'melee' ? ' on' : ''), T('Charge', 'Carga'), () => { bt_set(b, s.id, { stance: 'melee' }); renderPanel(); }),
+      btn('bt-seg' + (s.stance === 'guard' ? ' on' : ''), T('Hold ground', 'Mantener la línea'), () => { bt_set(b, s.id, { stance: 'guard' }); renderPanel(); }));
     p.append(row);
     const rowp = el('div', 'bt-row');
-    rowp.append(btn('bt-seg' + (s.pace === 'walk' ? ' on' : ''), 'Walk', () => { bt_set(b, s.id, { pace: 'walk' }); renderPanel(); }),
-      btn('bt-seg' + (s.pace === 'run' ? ' on' : ''), 'Run', () => { bt_set(b, s.id, { pace: 'run' }); renderPanel(); }),
-      btn('bt-seg' + (s.pace === 'sneak' ? ' on' : ''), 'Sneak', () => { bt_set(b, s.id, { pace: 'sneak' }); renderPanel(); }));
+    rowp.append(btn('bt-seg' + (s.pace === 'walk' ? ' on' : ''), T('Walk', 'Caminar'), () => { bt_set(b, s.id, { pace: 'walk' }); renderPanel(); }),
+      btn('bt-seg' + (s.pace === 'run' ? ' on' : ''), T('Run', 'Correr'), () => { bt_set(b, s.id, { pace: 'run' }); renderPanel(); }),
+      btn('bt-seg' + (s.pace === 'sneak' ? ' on' : ''), T('Sneak', 'Sigilo'), () => { bt_set(b, s.id, { pace: 'sneak' }); renderPanel(); }));
     p.append(rowp);
     const row2 = el('div', 'bt-row');
     const kind = BT_TYPES[s.type].ability, era = BT_ERAS[b.era];
-    if (kind === 'lure') row2.append(btn('bt-seg' + (mode === 'ability' ? ' on' : ''), `Lure: ${era.lure} (${s.lures_left})`, () => { mode = mode === 'ability' ? null : 'ability'; renderPanel(); }));
-    if (kind === 'barricade') row2.append(btn('bt-seg' + (mode === 'ability' ? ' on' : ''), `Barricade (${b.barricades_left} left)`, () => { mode = mode === 'ability' ? null : 'ability'; renderPanel(); }));
-    row2.append(btn('bt-seg' + (mode === 'face' ? ' on' : ''), 'Face', () => { mode = mode === 'face' ? null : 'face'; renderPanel(); }));
+    if (kind === 'lure') row2.append(btn('bt-seg' + (mode === 'ability' ? ' on' : ''), T(`Lure: ${era.lure} (${s.lures_left})`, `Bengala (${s.lures_left})`), () => { mode = mode === 'ability' ? null : 'ability'; renderPanel(); }));
+    if (kind === 'barricade') row2.append(btn('bt-seg' + (mode === 'ability' ? ' on' : ''), T(`Barricade (${b.barricades_left} left)`, `Barricada (quedan ${b.barricades_left})`), () => { mode = mode === 'ability' ? null : 'ability'; renderPanel(); }));
+    row2.append(btn('bt-seg' + (mode === 'face' ? ' on' : ''), T('Face', 'Mirar'), () => { mode = mode === 'face' ? null : 'face'; renderPanel(); }));
     const why = bt_restock_block(b, s);                                   // campaign only: restocking costs supplies, and it is your call
     if (why !== 'none' && why !== 'away') {
       const left = (b.cfg.supplies || 0) - (b.spent || 0);
@@ -216,10 +221,10 @@ function renderPanel(into) {
       const r = btn('bt-seg' + (why ? '' : ' on'), label, () => { if (!bt_restock(b, s.id)) { audio_play('pickup'); report = b.report.slice(); renderPanel(); } });
       r.disabled = !!why; row2.append(r);
     }
-    row2.append(btn('bt-seg', 'Retreat', () => { const why = bt_retreat(b, s.id); if (why) flash(why); else { mode = null; audio_play('order'); } renderPanel(); }));
-    row2.append(btn('bt-seg', 'Stop', () => { bt_clear(b, s.id); mode = null; renderPanel(); }));
+    row2.append(btn('bt-seg', T('Retreat', 'Replegarse'), () => { const why = bt_retreat(b, s.id); if (why) flash(why); else { mode = null; audio_play('order'); } renderPanel(); }));
+    row2.append(btn('bt-seg', T('Stop', 'Alto'), () => { bt_clear(b, s.id); mode = null; renderPanel(); }));
     p.append(row2);
-    p.append(el('div', 'bt-hint', mode === 'face' ? 'Tap the side they should watch. Fire from behind them hurts most; when they are on the move, they turn when they arrive.' : mode === 'ability' ? (kind === 'lure' ? 'Tap where the lure should go (within 10 tiles). The dead go to the noise for two turns.' : 'Tap a tile within 3 tiles of where the squad stops. They need 4 quiet seconds there to build it. It stops the dead; your own people can climb over it, slowly.')
+    p.append(el('div', 'bt-hint', bt_es(b) ? hintEs(s, kind) : mode === 'face' ? 'Tap the side they should watch. Fire from behind them hurts most; when they are on the move, they turn when they arrive.' : mode === 'ability' ? (kind === 'lure' ? 'Tap where the lure should go (within 10 tiles). The dead go to the noise for two turns.' : 'Tap a tile within 3 tiles of where the squad stops. They need 4 quiet seconds there to build it. It stops the dead; your own people can climb over it, slowly.')
       : s.state === 'broken' ? 'Broken: they run for safety and ignore orders until they rally. Anyone following them is left behind.'
       : b.civs.some((q) => q.follow === s.id) ? `${b.civs.filter((q) => q.follow === s.id).length} survivors follow this squad. Lead them into the green EXIT at the bottom; near it they run the last stretch themselves. They are slow: the squad waits for them.`
       : b.objective === 'rescue' && b.civs.some((q) => q.follow === null) ? `${cap(era.weapons[s.type])}. Send a squad to the door of a house marked SURVIVORS: they come out and follow it, and the noise draws the dead.`
@@ -227,28 +232,29 @@ function renderPanel(into) {
   }
   if (report.length) p.append(el('div', 'bt-feed', report.slice(-4).map((l) => el('div', null, l))));
   if (rt()) {
-    p.append(btn('btn main bt-go', playing ? 'PAUSE' : b.phase === 'plan' && b.turn === 1 ? 'START' : 'GO ON', execute));
+    p.append(btn('btn main bt-go', playing ? T('PAUSE', 'PAUSA') : b.phase === 'plan' && b.turn === 1 ? T('START', 'EMPEZAR') : T('GO ON', 'SEGUIR'), execute));
     return;
   }
-  const go = btn('btn main bt-go', `EXECUTE TURN ${b.turn}`, execute);
+  const go = btn('btn main bt-go', T(`EXECUTE TURN ${b.turn}`, `EJECUTAR TURNO ${b.turn}`), execute);
   p.append(go);
 }
 
 function renderStatus() {
   const st = $('#battle .bt-status'); if (!st || !b) return;
   const h = bt_hour(b) % 24, hh = String(Math.floor(h)).padStart(2, '0'), mm = String(Math.floor((h % 1) * 60)).padStart(2, '0');
-  const light = bt_dark(b) ? 'dark' : (h >= 18.75 && h < 19.5) || (h >= 6 && h < 6.75) ? 'dim' : 'day';
+  const light = bt_dark(b) ? T('dark', 'de noche') : (h >= 18.75 && h < 19.5) || (h >= 6 && h < 6.75) ? T('dim', 'penumbra') : T('day', 'de día');
   let goal = '';
-  if (b.refuge) goal = `Refuge ${Math.round(b.refuge.integrity)}%`;
+  if (b.refuge) goal = `${T('Refuge', 'Refugio')} ${Math.round(b.refuge.integrity)}%`;
   else if (b.bases.length) goal = `Bases ${b.bases.filter((q) => q.owner === 'you').length}–${b.bases.filter((q) => q.owner === 'rival').length}`;
-  else { const f = b.civs.filter((q) => q.follow !== null).length; goal = `Out ${b.saved}/${b.civ_total}${f ? ` · ${f} follow` : ''}${b.civ_lost ? ` · ${b.civ_lost} lost` : ''}`; }
+  else { const f = b.civs.filter((q) => q.follow !== null).length; goal = `${T('Out', 'A salvo')} ${b.saved}/${b.civ_total}${f ? ` · ${f} ${T('follow', 'siguen')}` : ''}${b.civ_lost ? ` · ${b.civ_lost} ${T('lost', 'perdidos')}` : ''}`; }
   let wave = '';
-  if (b.phase === 'plan' && b.reinf && b.reinf.coming) wave = b.reinf.coming > 1 ? `A column of ${bt_rival_name(b)} is on the north road` : `A column of ${bt_rival_name(b)} arrives from the north`;
-  else if (b.phase === 'plan' && b.wave) wave = b.wave.inside ? `Next: ${b.wave.words} waking in the buildings` : `Next: ${b.wave.words} from the ${b.wave.sides.join(' and ')}`;
+  if (b.phase === 'plan' && b.reinf && b.reinf.coming) wave = b.reinf.coming > 1 ? T(`A column of ${bt_rival_name(b)} is on the north road`, `Una columna de ${bt_rival_name(b)} viene por el camino del norte`) : T(`A column of ${bt_rival_name(b)} arrives from the north`, `Llega una columna de ${bt_rival_name(b)} por el norte`);
+  else if (b.phase === 'plan' && b.wave) wave = bt_es(b) ? (b.wave.inside ? `Ahora: ${WAVE_ES[b.wave.words]} despertando en los edificios` : `Ahora: ${WAVE_ES[b.wave.words]} desde el ${b.wave.sides.map((x) => SIDE_ES[x]).join(' y el ')}`)
+    : b.wave.inside ? `Next: ${b.wave.words} waking in the buildings` : `Next: ${b.wave.words} from the ${b.wave.sides.join(' and ')}`;
   st.innerHTML = '';
   if (b.cfg.paid_restock) goal += ` · Sum. ${(b.cfg.supplies || 0) - (b.spent || 0)}`;
-  const sky = b.cfg.weather && b.cfg.weather !== 'clear' ? ` ${b.cfg.weather}` : '';
-  st.append(el('div', 'bt-l1', [el('b', null, `Turn ${Math.min(b.turn, b.turns)}/${b.turns}`), ` · ${hh}:${mm} ${light}${sky} · `, el('b', null, goal)]), el('div', 'bt-l2', wave || (rt() ? (playing ? 'Real time: orders go out at once.' : 'Paused.') : playing ? 'Orders locked.' : '')));
+  const sky = b.cfg.weather && b.cfg.weather !== 'clear' ? ` ${T(b.cfg.weather, WEATHER_ES[b.cfg.weather])}` : '';
+  st.append(el('div', 'bt-l1', [el('b', null, `${T('Turn', 'Turno')} ${Math.min(b.turn, b.turns)}/${b.turns}`), ` · ${hh}:${mm} ${light}${sky} · `, el('b', null, goal)]), el('div', 'bt-l2', wave || (rt() ? (playing ? T('Real time: orders go out at once.', 'Tiempo real: las órdenes salen al toque.') : T('Paused.', 'En pausa.')) : playing ? T('Orders locked.', 'Órdenes trabadas.') : '')));
 }
 
 // ---------------------------------------------------------------- the turn
@@ -322,7 +328,7 @@ function showResult() {
   renderPanel();
   const s = $('#battle'), o = el('div', 'bt-result');
   const box = el('div', 'bt-rbox');
-  box.append(el('div', 'fileno', b.over.victory ? 'Field report · success' : 'Field report · failure'), el('h2', 'end-title ' + (b.over.victory ? 'win' : 'lose'), b.over.title), el('p', 'end-text', b.over.text),
+  box.append(el('div', 'fileno', b.over.victory ? T('Field report · success', 'Parte de combate · éxito') : T('Field report · failure', 'Parte de combate · fracaso')), el('h2', 'end-title ' + (b.over.victory ? 'win' : 'lose'), b.over.title), el('p', 'end-text', b.over.text),
     el('div', 'sum', b.over.summary.map((l) => el('div', null, l))));
   const m = el('div', 'menu');
   const cfg = Object.assign({}, b.cfg);
@@ -336,7 +342,7 @@ function openMenu() {
   if (rt() && playing) { playing = false; renderPanel(); }             // the menu pauses a real-time battle
   const s = $('#battle'), o = el('div', 'bt-result'), box = el('div', 'bt-rbox');
   const close = () => o.remove();
-  box.append(el('h2', 'end-title', 'Orders'), el('div', 'sum', [
+  box.append(el('h2', 'end-title', T('Orders', 'Órdenes')), el('div', 'sum', bt_es(b) ? HELP_ES.map((l) => el('div', null, l)) : [
     el('div', null, 'Each turn: give orders, then EXECUTE. Ten seconds of battle play out and you cannot intervene.'),
     el('div', null, 'Tap a squad, then tap a tile to send it there, or drag a route from it. Orders carry over to the next turn.'),
     el('div', null, 'Fire at will kills, but every shot is noise and noise brings the dead. Hold fire to stay quiet. Charge: hand to hand, no ammunition, no shots; with no route the squad closes in on the nearest enemy it can see and each man goes for the closest one, formation or not. Hold ground: hand to hand without leaving the line; nobody chases, and a man in his place strikes first (a longer reach), harder, and is harder to pull down. Blows always count, even against the dead that only die to a head shot. A squad out of ammunition fights like this anyway. Retreat: the squad runs back to the refuge, the nearest base you hold, or your own edge of the map, and turns to face what it left; pick Walk after it to fall back firing.'),
@@ -353,12 +359,39 @@ function openMenu() {
     el('div', null, 'Take the town: a base (A to D) is yours after four seconds with your men inside and nobody else, living or dead. Blue outline: yours. Red: theirs. Bases you hold restock your ammunition. Hold all of them through a whole turn to win.'),
   ]));
   const m = el('div', 'menu');
-  m.append(btn('btn main', 'Back to the battle', close), btn('btn', 'Save and quit', () => { if (b.phase === 'plan' || rt()) bt_save(b); leave(); }),
+  m.append(btn('btn main', T('Back to the battle', 'Volver a la batalla'), close), btn('btn', T('Save and quit', 'Guardar y salir'), () => { if (b.phase === 'plan' || rt()) bt_save(b); leave(); }),
     b.cfg.campaign ? btn('btn danger', 'Retirarse', () => {             // in a campaign, a retreat is a lost battle: the dead stay dead
       bt_delete_save(); b.over = { victory: false, title: 'Retirada', text: 'Sacaste a tu gente.', summary: bt_summary(b) }; backToMap();
     }) : btn('btn danger', 'Abandon the battle', () => { bt_delete_save(); leave(); }));
   box.append(m); o.append(box); s.append(o);
 }
+
+// The hint under a squad's orders, in castellano.
+function hintEs(s, kind) {
+  const W = BT_ES.weapons[s.type], follow = b.civs.filter((q) => q.follow === s.id).length;
+  if (mode === 'face') return 'Tocá el lado que tienen que vigilar. Lo que les tiran por la espalda es lo que más duele; si están en marcha, giran cuando llegan.';
+  if (mode === 'ability') return kind === 'lure' ? 'Tocá dónde va la bengala (hasta 10 casilleros). Los muertos van al ruido durante dos turnos.' : 'Tocá un casillero a 3 o menos de donde para la escuadra. Necesitan 4 segundos tranquilos ahí para levantarla. Frena a los muertos; los tuyos la trepan, despacio.';
+  if (s.state === 'broken') return 'Quebrados: corren a ponerse a salvo y no escuchan órdenes hasta que se rehacen. El que los venía siguiendo queda atrás.';
+  if (follow) return `${follow} vecinos siguen a esta escuadra. Llevalos a la SALIDA verde de abajo; cerca de ella corren solos el último tramo. Son lentos: la escuadra los espera.`;
+  if (b.objective === 'rescue' && b.civs.some((q) => q.follow === null)) return `${cap(W)}. Mandá una escuadra a la puerta de una casa marcada VECINOS: salen y la siguen, y el ruido atrae a los muertos.`;
+  return `${cap(W)}${bt_type_stats(b.era, s.type).range ? '' : ', solo cuerpo a cuerpo'}.${s.type === 'scout' ? ' Quietos entre los yuyos o en un edificio, tiran sin que los vean.' : ''} Tocá el mapa para moverlos, o arrastrá un camino desde la escuadra.`;
+}
+const HELP_ES = [
+  'Cada turno: das órdenes y después EJECUTAR. Se juegan diez segundos de batalla y no podés intervenir. En tiempo real la batalla corre sola: pausá cuando quieras para dar órdenes.',
+  'Tocá una escuadra y después un casillero para mandarla ahí, o arrastrá un camino desde ella. Las órdenes siguen al turno siguiente.',
+  'Fuego a discreción mata, pero cada tiro es ruido y el ruido trae muertos. No tirar: quedarse callados. Carga: cuerpo a cuerpo, sin munición ni tiros; sin camino, la escuadra va al enemigo más cercano que vea y cada uno se tira al que tiene más cerca, con formación o sin ella. Mantener la línea: cuerpo a cuerpo sin romper la fila; nadie persigue, y el que está en su lugar pega primero, más fuerte, y cuesta más voltearlo. Los golpes siempre cuentan, aunque sean muertos que solo caen con un tiro en la cabeza. Una escuadra sin munición pelea así igual. Replegarse: la escuadra corre al refugio, a la base tuya más cercana o a tu borde del mapa, y se da vuelta a mirar lo que dejó; elegí Caminar después para replegarse tirando.',
+  'Corriendo se va rápido, pero nadie tira mientras corre. La ametralladora necesita un momento para armarse.',
+  'La moral baja cuando caen hombres o los muertos rodean a una escuadra. Una escuadra quebrada corre a salvarse hasta que se rehace.',
+  'Flechas rojas: adónde van los muertos que ves. Marcas rojas en el borde: por dónde entra la próxima oleada.',
+  'De noche ves, y tirás, a cinco casilleros nomás. Con niebla, todavía menos; la lluvia tapa el ruido pero se tira peor.',
+  'Por las ventanas pasan la vista y los tiros, no la gente. Al que está atrás de una ventana cuesta pegarle. Los muertos las rompen; una ventana rota se puede trepar o barricar, y una tapiada no la cruza nadie.',
+  'Sigilo: mitad de velocidad, y nadie nota a la escuadra hasta que está cerca o abre fuego. A los muertos que no te vieron es más fácil voltearlos de un tiro en la cabeza, y caen sin ruido cuerpo a cuerpo. A los rivales que les tiran por la espalda (su flechita apunta adonde miran) se les va el ánimo rápido.',
+  'Si liquidás a los rivales mandan una columna desde el norte con lo que les quedaba, nunca más de lo que trajeron. La franja ámbar en el borde norte quiere decir que ya viene.',
+  'En la campaña nada se reabastece solo: una escuadra adentro del refugio o de una base tuya puede Reabastecer, una vez por turno, media carga por un suministro.',
+  'Mirar: tocá el lado que tiene que vigilar una escuadra. La flechita de cada escuadra lo muestra. Los rivales ven lo que ven sus hombres, y cuando ven a los tuyos en una base mandan una escuadra a rodearlos, en sigilo.',
+  'Los exploradores que se quedan quietos dos segundos entre los yuyos o adentro de un edificio son francotiradores: más alcance, mejor puntería, y nadie los ve hasta que está cerca.',
+  'Tomar el barrio: una base (de la A a la D) es tuya después de cuatro segundos con tus hombres adentro y nadie más, ni vivo ni muerto. Borde azul: tuya. Rojo: de ellos. Las bases tuyas te reabastecen. Aguantalas todas un turno entero y ganaste.',
+];
 
 // ---------------------------------------------------------------- input
 function toTile(e) {
@@ -395,7 +428,7 @@ function bindInput() {
     const [x, y] = toTile(e);
     const s = b.squads.find((q) => q.id === sel);
     if (mode === 'face' && s) {
-      if (bt_face(b, s.id, x, y)) { mode = null; audio_play('order'); } else flash('Tap a little farther from the squad.');
+      if (bt_face(b, s.id, x, y)) { mode = null; audio_play('order'); } else flash(T('Tap a little farther from the squad.', 'Tocá un poco más lejos de la escuadra.'));
       renderPanel(); return;
     }
     if (mode === 'ability' && s) {
@@ -405,13 +438,13 @@ function bindInput() {
     }
     if (d.squad && d.moved && d.pts.length) {                                  // a drawn route
       d.pts.push([x, y]);
-      if (!bt_order_move(b, d.squad, d.pts)) flash('They cannot get there.'); else audio_play('order');
+      if (!bt_order_move(b, d.squad, d.pts)) flash(T('They cannot get there.', 'No pueden llegar ahí.')); else audio_play('order');
       renderPanel(); return;
     }
     if (d.squad) return;                                                        // a tap on a squad selects it
     if (s && s.men.length) {
-      if (s.state === 'broken') { flash(`${s.name} is broken and will not listen.`); return; }
-      if (!bt_order_move(b, s.id, [[x, y]])) flash('They cannot get there.'); else audio_play('order');
+      if (s.state === 'broken') { flash(T(`${s.name} is broken and will not listen.`, `${s.name} están quebrados y no escuchan.`)); return; }
+      if (!bt_order_move(b, s.id, [[x, y]])) flash(T('They cannot get there.', 'No pueden llegar ahí.')); else audio_play('order');
       renderPanel();
     }
   };
@@ -480,16 +513,16 @@ function draw(now, alpha) {
   if (bt_dark(b)) { c.fillStyle = 'rgba(10,14,40,.22)'; c.fillRect(P(0), Q(0), b.w * ts, b.h * ts); }
   drawWeather(now);
   // places that matter, over the fog so they are never lost: what to defend, whom to fetch, what to take
-  if (b.refuge) place(b.refuge, `REFUGE ${Math.round(b.refuge.integrity)}%`, '#55b3c4', b.refuge.integrity < 50 && Math.sin(now / 160) > 0);
+  if (b.refuge) place(b.refuge, `${T('REFUGE', 'REFUGIO')} ${Math.round(b.refuge.integrity)}%`, '#55b3c4', b.refuge.integrity < 50 && Math.sin(now / 160) > 0);
   (b.houses || []).forEach((h, i) => {
     const inside = b.civs.filter((q) => q.follow === null && (q.house || 0) === i && bt_in_house(b, Math.floor(q.x), Math.floor(q.y), 0)).length;
-    if (inside) place(h, `SURVIVORS ${inside}`, '#55b3c4', false);
+    if (inside) place(h, `${T('SURVIVORS', 'VECINOS')} ${inside}`, '#55b3c4', false);
   });
   if (b.exit) {                                                         // the way out, drawn over the fog: where the survivors must end up
     const e = b.exit, x = P(e.x0), y = Q(e.y0), w = (e.x1 - e.x0 + 1) * ts, h = (e.y1 - e.y0 + 1) * ts;
     c.fillStyle = 'rgba(88,184,120,.32)'; c.fillRect(x, y, w, h);
     c.strokeStyle = '#58b878'; c.lineWidth = 2; c.setLineDash([6, 4]); c.strokeRect(x + 1, y + 1, w - 2, h - 2); c.setLineDash([]);
-    label('EXIT', x + w / 2, y - 1, '#58b878');
+    label(T('EXIT', 'SALIDA'), x + w / 2, y - 1, '#58b878');
   }
   for (const q of b.bases) {
     const col = q.owner === 'you' ? '#55b3c4' : q.owner === 'rival' ? '#e2573f' : '#c9c2ae';
@@ -660,7 +693,7 @@ function drawWeather(now) {
 
 function drawWave(now) {
   const c = ctx, { ts, ox, oy } = view, pulse = 0.45 + 0.35 * Math.sin(now / 260);
-  if (b.reinf && b.reinf.coming) { c.fillStyle = `rgba(226,170,50,${0.35 + pulse * 0.6})`; c.fillRect(ox, oy, b.w * ts, ts * .7); label('REINFORCEMENTS', ox + b.w * ts / 2, oy + ts * 1.8, '#e2aa32'); }     // the rival column, along the whole north edge
+  if (b.reinf && b.reinf.coming) { c.fillStyle = `rgba(226,170,50,${0.35 + pulse * 0.6})`; c.fillRect(ox, oy, b.w * ts, ts * .7); label(T('REINFORCEMENTS', 'REFUERZOS'), ox + b.w * ts / 2, oy + ts * 1.8, '#e2aa32'); }     // the rival column, along the whole north edge
   const w = b.wave; if (!w || !w.entries) return;
   c.fillStyle = `rgba(226,87,63,${pulse})`;
   for (const e of w.entries) {

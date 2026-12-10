@@ -257,7 +257,7 @@ function menu() {
       el('div', null, 'Fortificar un barrio tuyo (cuadraditos blancos en el mapa) no gasta el día: en la próxima defensa arrancás con las ventanas tapiadas (y con dos puertas, en el nivel 2), y las facciones lo piensan dos veces antes de ir.'),
       el('div', null, 'El clima del día se ve arriba: la lluvia tapa el ruido (los muertos oyen menos) pero se tira peor; con niebla nadie ve lejos, ni vos ni ellos.'),
       el('div', null, 'Con diez barrios llega la última noche: lo que rompió la General Paz sube por Maipú hasta Florida. Si el gimnasio aguanta hasta el amanecer, ganaste; si no, la marea arrasa dos barrios y vuelve cuando tengas diez otra vez. También ganás con cinco barrios si los Segadores, los Milicos y los Renacidos se quedan sin nada.'),
-      el('div', null, 'Las batallas se pelean en un plano de cada barrio. La pantalla de batalla está en inglés.'),
+      el('div', null, 'Las batallas se pelean en un plano de cada barrio.'),
     ]));
     const m = el('div', 'menu');
     m.append(btn('btn main', 'Volver al mapa', close),

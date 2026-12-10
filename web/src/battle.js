@@ -110,6 +110,14 @@ function bt_unaware(b, target, m) {
 const bt_side_of = (b, m) => { const s = bt_squad(b, m.squad); return s ? (s.side || 'you') : 'you'; };
 function bt_rival_name(b) { if (b.cfg.rival_name) return b.cfg.rival_name; const f = CONTENT.eras[b.era].factions[b.cfg.rivals]; return f ? f[0] : 'The rivals'; }
 const bt_refuge_name = (b) => b.cfg.refuge_name || (BT_ERAS[b.era] || BT_ERAS.modern).refuge;
+// The language of a battle's words: English, or the castellano of the campaign (cfg.lang 'es', always the modern era).
+const bt_es = (b) => !!(b && b.cfg && b.cfg.lang === 'es');
+const bt_L = (b, en, es) => (bt_es(b) ? es : en);
+const BT_ES = { lure: 'la bengala', barricade: 'una barricada', survivors: 'vecinos',
+  names: { line: 'Fusileros', shield: 'Escuderos', heavy: 'Ametralladora', scout: 'Exploradores' },
+  weapons: { line: 'fusiles', shield: 'escudos y escopetas', heavy: 'una ametralladora de cinta', scout: 'fusiles con silenciador' },
+  rivals: { line: 'tiradores', shield: 'pesados', heavy: 'ametralladoristas', scout: 'campanas' } };
+const bt_words = (b) => (bt_es(b) ? BT_ES : BT_ERAS[b.era] || BT_ERAS.modern);
 
 function bt_type_stats(era_id, type) {
   const e = BT_ERAS[era_id] || BT_ERAS.modern;
@@ -477,8 +485,8 @@ function bt_new(cfg) {
   bt_seed_dead(b);
   bt_plan_wave(b);
   b.report = [bt_opening_line(b)];
-  if (b.cfg.locals && b.cfg.locals.en) b.report.push(b.cfg.locals.en);
-  if (b.cfg.finale) b.report.push('The last night. What broke through from the city is coming up the avenue for this place, all of it. There is no next district to fall back to: hold until dawn.');
+  if (b.cfg.locals && b.cfg.locals.en) b.report.push(bt_L(b, b.cfg.locals.en, b.cfg.locals.es));
+  if (b.cfg.finale) b.report.push(bt_L(b, 'The last night. What broke through from the city is coming up the avenue for this place, all of it. There is no next district to fall back to: hold until dawn.', 'La última noche. Todo lo que rompió la General Paz sube por la avenida hasta acá. No hay otro barrio adonde replegarse: aguantá hasta el amanecer.'));
   return b;
 }
 
@@ -489,6 +497,14 @@ function bt_opening_line(b) {
     : b.cfg.defend ? `Your men hold the buildings marked A to D. ${bt_rival_name(b)} are coming from the north to take them: keep more of them than they do.`
     : b.cfg.rivals === 'none' ? 'Clear the buildings marked A to D of the dead and hold them: keep men inside, with nothing else in there.'
     : `Take the buildings marked A to D: clear out the dead, then keep men inside with nobody else there. ${bt_rival_name(b)} come from the north for the same.`;
+  if (bt_es(b)) {
+    const meta = b.objective === 'hold' ? `Que los muertos no entren al edificio marcado REFUGIO (${bt_refuge_name(b)}, abajo en el mapa) durante ${b.turns} turnos.`
+      : b.objective === 'rescue' ? `Hay ${b.civ_total} vecinos escondidos en tres casas marcadas VECINOS; sacá por lo menos ${Math.ceil(b.civ_total / 2)}. Una escuadra en la puerta los hace salir, con ruido. Después llevalos a la SALIDA de abajo.`
+      : b.cfg.defend ? `Tus hombres tienen los edificios marcados de la A a la D. ${bt_rival_name(b)} vienen del norte a sacárselos: quedate con más que ellos.`
+      : b.cfg.rivals === 'none' ? 'Limpiá de muertos los edificios marcados de la A a la D y quedate en ellos: hombres adentro, y nada más ahí.'
+      : `Tomá los edificios marcados de la A a la D: sacá a los muertos y dejá hombres adentro sin nadie más. ${bt_rival_name(b)} vienen del norte por lo mismo.`;
+    return meta;
+  }
   return `${goal} ${prof.blurb}`;
 }
 
@@ -539,11 +555,11 @@ function bt_rival_column(b) {
 }
 function bt_send_column(b) {
   const types = bt_rival_column(b), era = BT_ERAS[b.era] || BT_ERAS.modern;
-  const fname = bt_rival_name(b), words = era.medieval ? BT_RIVAL_TYPES_OLD : BT_RIVAL_TYPES;
+  const fname = bt_rival_name(b), words = bt_es(b) ? BT_ES.rivals : era.medieval ? BT_RIVAL_TYPES_OLD : BT_RIVAL_TYPES;
   const nextName = () => bt_pick(b, CONTENT.companions.names);
   types.forEach((type, i) => bt_make_squad(b, type, 'rival', [types.length > 1 ? 3 + i * (b.w - 6) / (types.length - 1) : b.w / 2, 1.5], `${fname}: ${words[type]}`, fname, nextName));
   b.reinf.sent++; b.reinf.coming = false;
-  b.report.push(`${fname} reinforcements arrive from the north: ${types.length} squads.`);
+  b.report.push(bt_L(b, `${fname} reinforcements arrive from the north: ${types.length} squads.`, `Llegan refuerzos de ${fname} por el norte: ${types.length} escuadra${types.length > 1 ? 's' : ''}.`));
 }
 
 function bt_deploy(b) {
@@ -576,7 +592,7 @@ function bt_deploy(b) {
     const rv = BT_RIVALS[b.cfg.rivals], d = b.cfg.difficulty;
     let rtypes = d === 'easy' ? rv.forces.slice(0, 3) : d === 'hard' ? rv.forces.concat(['line']) : rv.forces.slice();
     if (b.cfg.rival_squads) rtypes = Array.from({ length: b.cfg.rival_squads }, (_, i) => rv.forces[i % rv.forces.length]);   // a campaign sizes them by the territory behind them
-    const fname = bt_rival_name(b), words = era.medieval ? BT_RIVAL_TYPES_OLD : BT_RIVAL_TYPES;
+    const fname = bt_rival_name(b), words = bt_es(b) ? BT_ES.rivals : era.medieval ? BT_RIVAL_TYPES_OLD : BT_RIVAL_TYPES;
     rtypes.forEach((type, i) => make(type, i, 'rival', [rtypes.length > 1 ? 4 + i * (b.w - 8) / (rtypes.length - 1) : b.w / 2, 2.5], `${fname}: ${words[type]}`, fname));
   }
   if (b.objective === 'rescue') {
@@ -791,22 +807,22 @@ function bt_clear(b, squad_id) { const s = bt_squad(b, squad_id); if (s && bt_ca
 // The squad's special action at a tile: a lure (scouts) or a barricade (shield squads). Returns an error text or null.
 function bt_set_ability(b, squad_id, x, y) {
   const s = bt_squad(b, squad_id);
-  if (!s || !bt_can_order(b)) return 'Not now.';
+  if (!s || !bt_can_order(b)) return bt_L(b, 'Not now.', 'Ahora no.');
   const kind = BT_TYPES[s.type].ability, era = BT_ERAS[b.era] || BT_ERAS.modern;
   const tx = Math.floor(x), ty = Math.floor(y);
-  if (!kind) return 'This squad has no special action.';
-  if (!bt_in(b, tx, ty)) return 'Off the map.';
+  if (!kind) return bt_L(b, 'This squad has no special action.', 'Esta escuadra no tiene acción especial.');
+  if (!bt_in(b, tx, ty)) return bt_L(b, 'Off the map.', 'Fuera del mapa.');
   if (kind === 'lure') {
-    if (s.lures_left <= 0) return `No ${era.lure} left.`;
-    if (dist([tx + 0.5, ty + 0.5], s.anchor) > 10) return 'Too far: a lure lands within 10 tiles of the squad.';
-    if (b.tiles[bt_idx(b, tx, ty)] === BTILE.WALL) return 'Not into a wall.';
+    if (s.lures_left <= 0) return bt_L(b, `No ${era.lure} left.`, 'No quedan bengalas.');
+    if (dist([tx + 0.5, ty + 0.5], s.anchor) > 10) return bt_L(b, 'Too far: a lure lands within 10 tiles of the squad.', 'Muy lejos: una bengala llega hasta 10 casilleros de la escuadra.');
+    if (b.tiles[bt_idx(b, tx, ty)] === BTILE.WALL) return bt_L(b, 'Not into a wall.', 'Contra una pared no.');
   } else {
-    if (b.barricades_left <= 0) return 'No materials left for barricades.';
+    if (b.barricades_left <= 0) return bt_L(b, 'No materials left for barricades.', 'No quedan materiales para barricadas.');
     const k = bt_idx(b, tx, ty), t = b.tiles[k];
-    if (bt_cost(b, k, 'h') === Infinity || t === BTILE.FENCE) return 'A barricade needs open ground or a doorway.';
-    if (b.refuge && tx >= b.refuge.x0 && tx <= b.refuge.x1 && ty >= b.refuge.y0 && ty <= b.refuge.y1) return 'Not inside the refuge.';
+    if (bt_cost(b, k, 'h') === Infinity || t === BTILE.FENCE) return bt_L(b, 'A barricade needs open ground or a doorway.', 'Una barricada va en terreno abierto o en una puerta.');
+    if (b.refuge && tx >= b.refuge.x0 && tx <= b.refuge.x1 && ty >= b.refuge.y0 && ty <= b.refuge.y1) return bt_L(b, 'Not inside the refuge.', 'Adentro del refugio no.');
     const end = s.path.length ? s.path[s.path.length - 1] : s.anchor;
-    if (dist([tx + 0.5, ty + 0.5], end) > 3) return 'Too far: the squad builds within 3 tiles of where its path ends.';
+    if (dist([tx + 0.5, ty + 0.5], end) > 3) return bt_L(b, 'Too far: the squad builds within 3 tiles of where its path ends.', 'Muy lejos: la escuadra construye hasta 3 casilleros de donde termina su camino.');
   }
   s.ability = { kind, x: tx, y: ty };
   return null;
@@ -892,12 +908,12 @@ function bt_retreat_goal(b, s) {
 }
 function bt_retreat(b, squad_id) {
   const s = bt_squad(b, squad_id);
-  if (!s || !bt_alive(b, s) || !bt_can_order(b) || !bt_mine(s)) return 'Not now.';
-  if (s.state === 'broken') return 'They are already running.';
+  if (!s || !bt_alive(b, s) || !bt_can_order(b) || !bt_mine(s)) return bt_L(b, 'Not now.', 'Ahora no.');
+  if (s.state === 'broken') return bt_L(b, 'They are already running.', 'Ya están corriendo.');
   const goal = bt_retreat_goal(b, s);
-  if (!goal) return 'Nowhere safer to fall back to.';
+  if (!goal) return bt_L(b, 'Nowhere safer to fall back to.', 'No hay adónde replegarse que sea más seguro.');
   const from = [s.anchor[0], s.anchor[1]];
-  if (!bt_order_move(b, s.id, [goal])) return 'No way back from here.';
+  if (!bt_order_move(b, s.id, [goal])) return bt_L(b, 'No way back from here.', 'Desde acá no hay camino de vuelta.');
   s.pace = 'run'; s.ability = null;
   const end = s.path[s.path.length - 1], dx = from[0] - end[0], dy = from[1] - end[1], d = Math.hypot(dx, dy);
   if (d > 0.3) s.face_to = [dx / d, dy / d];
@@ -927,7 +943,7 @@ function bt_begin_turn(b) {
     if (s.ability.kind === 'lure' && s.lures_left > 0 && s.state !== 'broken') {
       b.lures.push({ x: s.ability.x + 0.5, y: s.ability.y + 0.5, turns: 2 });
       s.lures_left--; s.ability = null;
-      b.report.push(`${s.name}: ${era.lure} goes off.`);
+      b.report.push(bt_L(b, `${s.name}: ${era.lure} goes off.`, `${s.name}: se prende la bengala.`));
     }
   }
   // this turn's wave arrives over its first three seconds
@@ -1061,7 +1077,7 @@ function bt_squads_step(b, fx) {
         s.build += BT.DT;
         if (s.build >= 4) {
           b.barricades[k] = 70; b.barricades_left--; s.ability = null; s.build = 0; bt_invalidate(b);
-          fx.push({ kind: 'build', x: cx, y: cy }); b.report.push(`${s.name} put up ${era.barricade}.`);
+          fx.push({ kind: 'build', x: cx, y: cy }); b.report.push(bt_L(b, `${s.name} put up ${era.barricade}.`, `${s.name} levantaron una barricada.`));
         }
       }
     }
@@ -1159,7 +1175,7 @@ function bt_shoot_man(b, m, dmg, by, fx, behind) {
   if (s) s.morale -= behind ? 7 : 2;                                  // fire from behind breaks a squad
   if (s && behind && s.caught !== b.turn) {
     s.caught = b.turn;
-    b.report.push(bt_mine(s) ? `${s.name} was caught from behind!` : `${s.name} were caught from behind.`);
+    b.report.push(bt_L(b, bt_mine(s) ? `${s.name} was caught from behind!` : `${s.name} were caught from behind.`, bt_mine(s) ? `¡A ${s.name} los agarraron por la espalda!` : `A ${s.name} los agarraron por la espalda.`));
     fx.push({ kind: 'caught', x: m.x, y: m.y });
   }
   if (s && by && !s.moving) { const dx = by.anchor[0] - s.anchor[0], dy = by.anchor[1] - s.anchor[1], d = Math.hypot(dx, dy); if (d > 0.1) s.facing = [dx / d, dy / d]; }   // they turn to face the fire
@@ -1194,7 +1210,7 @@ function bt_infect(b, u, fx) {
   const prof = bt_profile(b);
   u.bitten = Math.max(3, prof.incubation / 10);                        // a main-game turn is about a tenth of a battle second
   fx.push({ kind: 'bitten', x: u.x, y: u.y });
-  if (u.kind === 'man') { const s = bt_squad(b, u.squad); if (s) { s.morale -= 5; if (bt_mine(s)) b.report.push(`${u.name} (${s.name}) is infected.`); } }
+  if (u.kind === 'man') { const s = bt_squad(b, u.squad); if (s) { s.morale -= 5; if (bt_mine(s)) b.report.push(bt_L(b, `${u.name} (${s.name}) is infected.`, `${u.name} (${s.name}) está infectado.`)); } }
 }
 
 function bt_hurt_living(b, u, dmg, fx, z) {
@@ -1215,15 +1231,15 @@ function bt_kill_living(b, u, fx, turned) {
     if (s) {
       s.men = s.men.filter((id) => id !== u.id); s.lost++;
       s.morale -= turned ? 18 : 14;
-      if (bt_mine(s)) b.report.push(turned ? `${u.name} (${s.name}) turned.` : `${u.name} (${s.name}) is down.`);
-      if (!s.men.length) b.report.push(`${s.name} ${bt_mine(s) ? 'is gone' : 'are finished'}.`);
+      if (bt_mine(s)) b.report.push(bt_L(b, turned ? `${u.name} (${s.name}) turned.` : `${u.name} (${s.name}) is down.`, turned ? `${u.name} (${s.name}) se dio vuelta.` : `Cayó ${u.name} (${s.name}).`));
+      if (!s.men.length) b.report.push(bt_L(b, `${s.name} ${bt_mine(s) ? 'is gone' : 'are finished'}.`, `${s.name}: ${bt_mine(s) ? 'no queda ninguno' : 'liquidados'}.`));
     }
     if (s && !bt_mine(s)) b.rival_lost++;
     else if (turned) b.turned++; else b.lost++;
   } else {
     b.civs.splice(b.civs.indexOf(u), 1);
     b.civ_lost++;
-    b.report.push(turned ? 'One of the survivors turned.' : 'A survivor was killed.');
+    b.report.push(bt_L(b, turned ? 'One of the survivors turned.' : 'A survivor was killed.', turned ? 'Uno de los vecinos se dio vuelta.' : 'Mataron a un vecino.'));
   }
   if (turned) bt_spawn_zed(b, u.x, u.y, 'walker');
   else if (prof.turn_on_death || u.bitten >= 0) b.corpses.push({ x: u.x, y: u.y, t: u.bitten >= 0 ? 2 : 5 });
@@ -1245,12 +1261,12 @@ function bt_civs_step(b, fx) {
           const dk = bt_idx(b, hs.door[0], hs.door[1]);
           if (bt_has_barricade(b, dk)) {
             delete b.barricades[dk]; bt_invalidate(b); hs.open = true;
-            b.report.push(`The ${(BT_ERAS[b.era] || BT_ERAS.modern).survivors} tear their barricade down and follow ${s.name}. Lead them to the EXIT at the bottom.`);
+            b.report.push(bt_L(b, `The ${(BT_ERAS[b.era] || BT_ERAS.modern).survivors} tear their barricade down and follow ${s.name}. Lead them to the EXIT at the bottom.`, `Los vecinos tiran abajo su barricada y siguen a ${s.name}. Llevalos a la SALIDA de abajo.`));
             // all that hammering carries: the dead nearby hear it, and more come down from the north after them
             bt_noise(b, door[0], door[1], 16, fx);
             const n = Math.round((3 + b.turn) * bt_mult(b));
             for (let i = 0; i < n; i++) b.pending.push({ at: b.t + 10 + Math.floor(bt_rand(b) * 30), side: 'north', near: hs.door[0], special: bt_pick_special(b) });
-            b.report.push('The noise carries. The dead are coming down from the north.');
+            b.report.push(bt_L(b, 'The noise carries. The dead are coming down from the north.', 'El ruido se escucha lejos. Bajan muertos desde el norte.'));
           }
           break;
         }
@@ -1278,7 +1294,7 @@ function bt_civs_step(b, fx) {
     if (b.exit && (bt_exit_dist(b, c.x, c.y) === 0 || out)) {
       b.civs.splice(b.civs.indexOf(c), 1); b.saved++;
       fx.push({ kind: 'saved', x: c.x, y: c.y });
-      b.report.push(`A survivor reached safety (${b.saved}/${b.civ_total}).`);
+      b.report.push(bt_L(b, `A survivor reached safety (${b.saved}/${b.civ_total}).`, `Un vecino llegó a salvo (${b.saved}/${b.civ_total}).`));
     }
   }
 }
@@ -1413,7 +1429,7 @@ function bt_zeds_step(b, grid, fx) {
               const dmg = (sp.flags.includes('breaker') ? 16 : 4) * (prof.swarm ? 2 : 1);
               b.barricades[nk] -= dmg;
               fx.push({ kind: 'thump', x: nx[0] + 0.5, y: nx[1] + 0.5 });
-              if (b.barricades[nk] <= 0) { delete b.barricades[nk]; bt_invalidate(b); fx.push({ kind: 'break', x: nx[0] + 0.5, y: nx[1] + 0.5 }); b.report.push('A barricade gave way.'); }
+              if (b.barricades[nk] <= 0) { delete b.barricades[nk]; bt_invalidate(b); fx.push({ kind: 'break', x: nx[0] + 0.5, y: nx[1] + 0.5 }); b.report.push(bt_L(b, 'A barricade gave way.', 'Cedió una barricada.')); }
             }
             continue;
           }
@@ -1484,8 +1500,8 @@ function bt_objective_step(b, fx) {
     const was = s.state;
     if (s.state === 'broken') { if (s.morale >= 45) s.state = 'steady'; }
     else s.state = s.morale < 20 ? 'broken' : s.morale < 40 ? 'shaken' : 'steady';
-    if (s.state === 'broken' && was !== 'broken') { s.path = []; b.report.push(`${s.name} ${bt_mine(s) ? 'broke and is running' : 'broke and ran'}.`); fx.push({ kind: 'broke', x: s.anchor[0], y: s.anchor[1] }); }
-    if (was === 'broken' && s.state !== 'broken') b.report.push(`${s.name} rallied.`);
+    if (s.state === 'broken' && was !== 'broken') { s.path = []; b.report.push(bt_L(b, `${s.name} ${bt_mine(s) ? 'broke and is running' : 'broke and ran'}.`, `${s.name} ${bt_mine(s) ? 'se quebraron y salen corriendo' : 'se quebraron y huyeron'}.`)); fx.push({ kind: 'broke', x: s.anchor[0], y: s.anchor[1] }); }
+    if (was === 'broken' && s.state !== 'broken') b.report.push(bt_L(b, `${s.name} rallied.`, `${s.name} se rehicieron.`));
   }
   bt_capture_step(b, fx);
   if (b.refuge) {
@@ -1510,7 +1526,8 @@ function bt_capture_step(b, fx) {
       const was = q.owner;
       q.owner = by; q.prog = 0; q.by = null;
       fx.push({ kind: by === 'you' ? 'saved' : 'taken', x: (q.x0 + q.x1 + 1) / 2, y: (q.y0 + q.y1 + 1) / 2 });
-      b.report.push(by === 'you' ? `You hold ${q.name}${was ? `, taken from ${bt_rival_name(b)}` : ''}.` : `${bt_rival_name(b)} took ${q.name}${was ? ' from you' : ''}.`);
+      b.report.push(bt_L(b, by === 'you' ? `You hold ${q.name}${was ? `, taken from ${bt_rival_name(b)}` : ''}.` : `${bt_rival_name(b)} took ${q.name}${was ? ' from you' : ''}.`,
+        by === 'you' ? `${q.name} es tuya${was ? `: se la sacaste a ${bt_rival_name(b)}` : ''}.` : `${bt_rival_name(b)} tomaron ${q.name}${was ? ': te la sacaron' : ''}.`));
     }
   }
 }
@@ -1534,7 +1551,7 @@ function bt_restock(b, squad_id) {
   if (why) return why;
   s.ammo = Math.min(s.ammo_max, s.ammo + Math.ceil(s.ammo_max * BT_RESTOCK.share));
   s.restocked = b.turn; b.spent = (b.spent || 0) + BT_RESTOCK.cost;
-  b.report.push(`${s.name} restocked (${BT_RESTOCK.cost} supply).`);
+  b.report.push(bt_L(b, `${s.name} restocked (${BT_RESTOCK.cost} supply).`, `${s.name} se reabastecieron (${BT_RESTOCK.cost} suministro).`));
   return null;
 }
 
@@ -1546,9 +1563,9 @@ function bt_end_turn(b) {
     const stock = bt_in_refuge(b, Math.floor(s.anchor[0]), Math.floor(s.anchor[1])) ? 0.4 : base && base.owner === (s.side || 'you') ? 0.3 : 0;
     if (stock && s.ammo < s.ammo_max && !(b.cfg.paid_restock && bt_mine(s))) {   // in a campaign your restocking is paid for, and your call
       s.ammo = Math.min(s.ammo_max, s.ammo + Math.ceil(s.ammo_max * stock));
-      if (bt_mine(s)) b.report.push(`${s.name} restocked.`);
+      if (bt_mine(s)) b.report.push(bt_L(b, `${s.name} restocked.`, `${s.name} se reabastecieron.`));
     }
-    if (bt_mine(s) && s.ammo_max && s.ammo === 0) b.report.push(`${s.name} is out of ammunition.`);
+    if (bt_mine(s) && s.ammo_max && s.ammo === 0) b.report.push(bt_L(b, `${s.name} is out of ammunition.`, `${s.name} se quedaron sin munición.`));
   }
   for (const l of b.lures) l.turns--;
   b.lures = b.lures.filter((l) => l.turns > 0);
@@ -1558,7 +1575,9 @@ function bt_end_turn(b) {
   if (b.reinf && !b.reinf.coming && b.reinf.sent < b.reinf.left && b.turn < b.turns && !b.men.some((m) => bt_side_of(b, m) === 'rival')) {
     const eta = (BT_COLUMN[b.cfg.difficulty] || BT_COLUMN.normal).eta;
     b.reinf.coming = eta;
-    b.report.push(`Lookouts see a column of ${bt_rival_name(b)} on the north road: ${bt_rival_column(b).length} squad${bt_rival_column(b).length > 1 ? 's' : ''}, here ${eta > 1 ? `in ${eta} turns` : 'next turn'}.`);
+    const nc = bt_rival_column(b).length;
+    b.report.push(bt_L(b, `Lookouts see a column of ${bt_rival_name(b)} on the north road: ${nc} squad${nc > 1 ? 's' : ''}, here ${eta > 1 ? `in ${eta} turns` : 'next turn'}.`,
+      `Los vigías ven una columna de ${bt_rival_name(b)} en el camino del norte: ${nc} escuadra${nc > 1 ? 's' : ''}, ${eta > 1 ? `llegan en ${eta} turnos` : 'llegan el turno que viene'}.`));
   }
   b.turn++; b.t = 0; b.phase = 'plan';
   bt_plan_wave(b);
@@ -1569,35 +1588,41 @@ function bt_check_over(b, endOfTurn) {
   const era = BT_ERAS[b.era] || BT_ERAS.modern;
   const lose = (title, text) => { b.over = { victory: false, title, text, summary: bt_summary(b) }; b.phase = 'over'; };
   const win = (title, text) => { b.over = { victory: true, title, text, summary: bt_summary(b) }; b.phase = 'over'; };
-  if (!b.men.some((m) => bt_side_of(b, m) === 'you')) return lose('Wiped out', 'Nobody in the company is left standing. The dead have the field.');
-  if (b.refuge && b.refuge.integrity <= 0) return lose('Overrun', `The dead got into ${bt_refuge_name(b)} and stayed there. The people inside had nowhere to go.`);
+  if (!b.men.some((m) => bt_side_of(b, m) === 'you')) return lose(bt_L(b, 'Wiped out', 'Aniquilados'), bt_L(b, 'Nobody in the company is left standing. The dead have the field.', 'No queda nadie de la compañía en pie. El campo es de los muertos.'));
+  if (b.refuge && b.refuge.integrity <= 0) return lose(bt_L(b, 'Overrun', 'Arrasados'), bt_L(b, `The dead got into ${bt_refuge_name(b)} and stayed there. The people inside had nowhere to go.`, `Los muertos entraron al refugio (${bt_refuge_name(b)}) y se quedaron. La gente de adentro no tenía adónde ir.`));
   if (b.objective === 'rescue') {
     const need = Math.ceil(b.civ_total / 2);
-    if (b.civ_lost > b.civ_total - need) return lose('Too many lost', `Not enough of the ${era.survivors} are left alive to call this a rescue.`);
-    if (!b.civs.length && b.saved >= need) return win('Brought them out', `${b.saved} of ${b.civ_total} ${era.survivors} made it out.`);
-    if (endOfTurn && b.turn >= b.turns) return b.saved >= need ? win('Brought them out', `${b.saved} of ${b.civ_total} ${era.survivors} made it out before the way closed.`)
-      : lose('Out of time', `The way out closed with ${b.saved} of ${b.civ_total} ${era.survivors} safe.`);
+    if (b.civ_lost > b.civ_total - need) return lose(bt_L(b, 'Too many lost', 'Se perdieron demasiados'), bt_L(b, `Not enough of the ${era.survivors} are left alive to call this a rescue.`, 'No quedan vecinos suficientes con vida para llamarlo un rescate.'));
+    if (!b.civs.length && b.saved >= need) return win(bt_L(b, 'Brought them out', 'Los sacaste'), bt_L(b, `${b.saved} of ${b.civ_total} ${era.survivors} made it out.`, `Salieron ${b.saved} de ${b.civ_total} vecinos.`));
+    if (endOfTurn && b.turn >= b.turns) return b.saved >= need ? win(bt_L(b, 'Brought them out', 'Los sacaste'), bt_L(b, `${b.saved} of ${b.civ_total} ${era.survivors} made it out before the way closed.`, `Salieron ${b.saved} de ${b.civ_total} vecinos antes de que se cerrara el camino.`))
+      : lose(bt_L(b, 'Out of time', 'Se acabó el tiempo'), bt_L(b, `The way out closed with ${b.saved} of ${b.civ_total} ${era.survivors} safe.`, `El camino se cerró con ${b.saved} de ${b.civ_total} vecinos a salvo.`));
   } else if (b.objective === 'take' && b.cfg.rivals === 'none') {       // clearing a district of the dead
     if (!endOfTurn) return;
     const mine = b.bases.filter((q) => q.owner === 'you').length, n = b.bases.length;
-    if (mine === n) return win('Cleared', `Every building worth having is yours, and the dead are thinning out.`);
-    if (b.turn >= b.turns) return mine * 2 > n ? win('Mostly cleared', `You hold ${mine} of ${n}. The rest can wait.`) : lose('The dead keep it', `You hold ${mine} of ${n}. Not enough to call the district yours.`);
+    if (mine === n) return win(bt_L(b, 'Cleared', 'Limpio'), bt_L(b, 'Every building worth having is yours, and the dead are thinning out.', 'Todos los edificios que valen la pena son tuyos, y los muertos ralean.'));
+    if (b.turn >= b.turns) return mine * 2 > n ? win(bt_L(b, 'Mostly cleared', 'Casi limpio'), bt_L(b, `You hold ${mine} of ${n}. The rest can wait.`, `Tenés ${mine} de ${n}. El resto puede esperar.`)) : lose(bt_L(b, 'The dead keep it', 'Sigue siendo de los muertos'), bt_L(b, `You hold ${mine} of ${n}. Not enough to call the district yours.`, `Tenés ${mine} de ${n}. No alcanza para decir que el barrio es tuyo.`));
   } else if (b.objective === 'take') {
     if (!endOfTurn) return;
     const mine = b.bases.filter((q) => q.owner === 'you').length, theirs = b.bases.filter((q) => q.owner === 'rival').length, n = b.bases.length;
     // holding every base wins early, but only once it has been held through a whole turn: the other side gets one turn to strike back
     const all = mine === n ? 'you' : theirs === n ? 'rival' : null, held = all && b.hold_all === all;
     b.hold_all = all;
-    if (all && !held) b.report.push(all === 'you' ? `Every base is yours. Hold them all through the next turn${b.reinf && b.reinf.sent < b.reinf.left ? `, and through whatever ${bt_rival_name(b)} still send,` : ''} and the town is won.` : `${bt_rival_name(b)} hold every base. Take one back next turn, or the town is theirs.`);
+    if (all && !held) b.report.push(bt_L(b, all === 'you' ? `Every base is yours. Hold them all through the next turn${b.reinf && b.reinf.sent < b.reinf.left ? `, and through whatever ${bt_rival_name(b)} still send,` : ''} and the town is won.` : `${bt_rival_name(b)} hold every base. Take one back next turn, or the town is theirs.`,
+      all === 'you' ? `Todas las bases son tuyas. Aguantalas todo el turno que viene${b.reinf && b.reinf.sent < b.reinf.left ? `, y lo que todavía manden ${bt_rival_name(b)},` : ''} y el barrio es tuyo.` : `${bt_rival_name(b)} tienen todas las bases. Recuperá una el turno que viene, o el barrio es de ellos.`));
     const spent = !b.reinf || (b.reinf.sent >= b.reinf.left && !b.squads.some((s) => !bt_mine(s) && s.men.length));   // nobody left to send against you
-    if (held && all === 'you' && !spent && b.turn < b.turns) { b.report.push(`Every base is yours, but ${bt_rival_name(b)} still have men to send.`); return; }
-    if (held && all === 'you') return win('The town is yours', `Every building worth having is in your hands${b.squads.some((s) => !bt_mine(s) && s.men.length) ? `, and ${bt_rival_name(b)} have nothing` : ''}.`);
-    if (held && all === 'rival') return lose('The town is theirs', `${bt_rival_name(b)} hold every building that mattered.`);
-    if (b.turn >= b.turns) return mine > theirs ? win('The bigger share', `You hold ${mine} of ${n}; ${bt_rival_name(b)} hold ${theirs}.`)
-      : lose(mine === theirs ? 'A stalemate' : 'Outplayed', `You hold ${mine} of ${n}; ${bt_rival_name(b)} hold ${theirs}.${mine === theirs ? ' Nobody can call the town theirs, and you needed to.' : ''}`);
+    if (held && all === 'you' && !spent && b.turn < b.turns) { b.report.push(bt_L(b, `Every base is yours, but ${bt_rival_name(b)} still have men to send.`, `Todas las bases son tuyas, pero ${bt_rival_name(b)} todavía tienen gente para mandar.`)); return; }
+    if (held && all === 'you') return win(bt_L(b, 'The town is yours', 'El barrio es tuyo'), bt_L(b, `Every building worth having is in your hands${b.squads.some((s) => !bt_mine(s) && s.men.length) ? `, and ${bt_rival_name(b)} have nothing` : ''}.`, `Todos los edificios que valen la pena están en tus manos${b.squads.some((s) => !bt_mine(s) && s.men.length) ? `, y ${bt_rival_name(b)} no tienen nada` : ''}.`));
+    if (held && all === 'rival') return lose(bt_L(b, 'The town is theirs', 'El barrio es de ellos'), bt_L(b, `${bt_rival_name(b)} hold every building that mattered.`, `${bt_rival_name(b)} tienen todos los edificios que importaban.`));
+    if (b.turn >= b.turns) return mine > theirs ? win(bt_L(b, 'The bigger share', 'La mejor parte'), bt_L(b, `You hold ${mine} of ${n}; ${bt_rival_name(b)} hold ${theirs}.`, `Tenés ${mine} de ${n}; ${bt_rival_name(b)} tienen ${theirs}.`))
+      : lose(bt_L(b, mine === theirs ? 'A stalemate' : 'Outplayed', mine === theirs ? 'Empate' : 'Te superaron'), bt_L(b, `You hold ${mine} of ${n}; ${bt_rival_name(b)} hold ${theirs}.${mine === theirs ? ' Nobody can call the town theirs, and you needed to.' : ''}`, `Tenés ${mine} de ${n}; ${bt_rival_name(b)} tienen ${theirs}.${mine === theirs ? ' Nadie puede decir que el barrio es suyo, y vos lo necesitabas.' : ''}`));
   } else if (endOfTurn && b.turn >= b.turns) {
     const m = bt_hold_margin(b), where = cap(bt_refuge_name(b)), pct = Math.round(b.refuge.integrity);
-    if (m.margin === 'barely') win('The night held, barely', `${where} stood until morning, ${pct}% intact, with ${m.inside ? `${m.inside} of the dead inside it` : 'nothing left of the walls'}. ${m.inside ? `At that rate it would have fallen within ${m.secs < 1 ? 'a second' : `${Math.ceil(m.secs)} seconds`}.` : 'One more push and it was gone.'}`);
+    if (bt_es(b)) {
+      const where = `El refugio (${bt_refuge_name(b)})`;
+      if (m.margin === 'barely') win('Aguantó, de milagro', `${where} llegó a la mañana al ${pct}%, con ${m.inside ? `${m.inside} muertos adentro` : 'nada en pie de las paredes'}. ${m.inside ? `A ese ritmo caía en ${m.secs < 1 ? 'un segundo' : `${Math.ceil(m.secs)} segundos`}.` : 'Un empujón más y no quedaba nada.'}`);
+      else if (m.margin === 'costly') win('Aguantó la noche', `${where} llegó a la mañana, pero al ${pct}%${m.inside ? `, y al amanecer había ${m.inside} muertos adentro` : ''}.`);
+      else win('Aguantó la noche', `${where} llegó a la mañana entero, al ${pct}%.`);
+    } else if (m.margin === 'barely') win('The night held, barely', `${where} stood until morning, ${pct}% intact, with ${m.inside ? `${m.inside} of the dead inside it` : 'nothing left of the walls'}. ${m.inside ? `At that rate it would have fallen within ${m.secs < 1 ? 'a second' : `${Math.ceil(m.secs)} seconds`}.` : 'One more push and it was gone.'}`);
     else if (m.margin === 'costly') win('The night held', `${where} stood until morning, but only ${pct}% of it${m.inside ? `, and ${m.inside} of the dead were inside at dawn` : ''}.`);
     else win('The night held', `${where} stood until morning, ${pct}% intact.`);
     b.over.margin = m.margin; b.over.inside = m.inside;
@@ -1616,6 +1641,7 @@ function bt_hold_margin(b) {
 }
 
 function bt_summary(b) {
+  if (bt_es(b)) return bt_summary_es(b);
   const lines = [`Turn ${Math.min(b.turn, b.turns)} of ${b.turns}. The dead destroyed: ${b.kills}.`];
   for (const s of b.squads.filter(bt_mine)) {
     const st = bt_type_stats(b.era, s.type);
@@ -1632,6 +1658,20 @@ function bt_summary(b) {
     lines.push(`Refuge: ${Math.round(b.refuge.integrity)}% intact${m.inside ? `, ${m.inside} of the dead inside` : ''}.`);
   }
   if (b.civ_total) lines.push(`Survivors brought out: ${b.saved} of ${b.civ_total}.`);
+  return lines;
+}
+
+function bt_summary_es(b) {
+  const lines = [`Turno ${Math.min(b.turn, b.turns)} de ${b.turns}. Muertos que volviste a matar: ${b.kills}.`];
+  for (const s of b.squads.filter(bt_mine)) lines.push(`${s.name}: ${s.men.length}/${bt_type_stats(b.era, s.type).men} en pie, ${s.kills} bajas${s.men.length ? '' : ' (perdida)'}`);
+  if (b.objective === 'take' && b.cfg.rivals !== 'none') {
+    const left = b.squads.filter((s) => !bt_mine(s)).reduce((a, s) => a + s.men.length, 0);
+    lines.push(`${bt_rival_name(b)}: ${b.rival_lost} muertos, quedan ${left}${b.reinf && b.reinf.sent ? `, después de ${b.reinf.sent} columna${b.reinf.sent > 1 ? 's' : ''} de refuerzos` : ''}.`);
+    lines.push('Bases: ' + b.bases.map((q) => `${q.letter} ${q.name} (${q.owner === 'you' ? 'tuya' : q.owner === 'rival' ? 'de ellos' : 'de nadie'})`).join(', ') + '.');
+  }
+  if (b.turned) lines.push(`${b.turned} de los tuyos se dieron vuelta.`);
+  if (b.refuge) { const m = bt_hold_margin(b); lines.push(`Refugio: ${Math.round(b.refuge.integrity)}% en pie${m.inside ? `, con ${m.inside} muertos adentro` : ''}.`); }
+  if (b.civ_total) lines.push(`Vecinos rescatados: ${b.saved} de ${b.civ_total}.`);
   return lines;
 }
 
