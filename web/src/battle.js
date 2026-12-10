@@ -471,6 +471,7 @@ function bt_new(cfg) {
   bt_deploy(b);
   if (b.objective === 'take' && b.cfg.rivals !== 'none') b.reinf = { left: b.cfg.reinforcements !== undefined ? b.cfg.reinforcements : (BT_REINFORCEMENTS[b.cfg.difficulty] || 2), sent: 0, coming: false, start: b.squads.filter((q) => !bt_mine(q)).length };
   if (b.cfg.defend) for (const q of b.bases) q.owner = 'you';           // a defence: the bases are yours to keep
+  if (b.cfg.fort) bt_fortify(b, b.cfg.fort);
   bt_seed_dead(b);
   bt_plan_wave(b);
   b.report = [bt_opening_line(b)];
@@ -501,6 +502,21 @@ function bt_make_squad(b, type, side, spot, name, call, nextName) {
   }
   b.squads.push(s);
   return s;
+}
+
+// A district you fortified in the campaign: the doors of the refuge (or of the bases you defend) are already barricaded,
+// two for every level, stronger the higher it is, and there are more materials to hand.
+function bt_fortify(b, level) {
+  const rooms = b.refuge ? [b.refuge] : b.cfg.defend ? b.bases : [];
+  const doors = [];
+  for (const r of rooms) for (let y = r.y0 - 1; y <= r.y1 + 1; y++) for (let x = r.x0 - 1; x <= r.x1 + 1; x++) {
+    if (!bt_in(b, x, y) || b.tiles[bt_idx(b, x, y)] !== BTILE.DOOR) continue;
+    if (b.men.some((m) => Math.floor(m.x) === x && Math.floor(m.y) === y)) continue;
+    doors.push(bt_idx(b, x, y));
+  }
+  for (const k of doors.slice(0, 2 * level)) b.barricades[k] = 70 + 30 * level;
+  b.barricades_left += 2 * level;
+  bt_invalidate(b);
 }
 
 // The rival company's reinforcements: when every rival squad is down, a fresh column is seen coming and arrives from the
@@ -546,6 +562,7 @@ function bt_deploy(b) {
       while (s.men.length > q.men) { const id = s.men.pop(); b.men.splice(b.men.findIndex((m) => m.id === id), 1); }
       if (q.ammo !== undefined) s.ammo = Math.min(s.ammo_max, q.ammo);
       s.cid = q.id; if (q.type_name) s.type_name = q.type_name;
+      if (q.vet) { s.vet = q.vet; s.morale_max += 8 * q.vet; s.morale += 8 * q.vet; }   // veterans hold their nerve, aim and hit better
     }
   });
   if (b.objective === 'take' && b.cfg.rivals !== 'none') {
@@ -1041,14 +1058,14 @@ function bt_men_step(b, grid, fx) {
       const close = bt_near_zeds(b, grid, m.x, m.y, reachHand);
       if (close.length && m.mcd <= 0) {
         const z = close[0][1];
-        const dmg = bt_int(b, st.melee[0], st.melee[1]) * (z.special && CONTENT.specials[z.special].flags.includes('tough') ? 0.7 : 1) * (z.tgt === null ? 3 : 1) * (braced ? 1.25 : 1);   // one that never saw it coming goes down quietly
+        const dmg = bt_int(b, st.melee[0], st.melee[1]) * (z.special && CONTENT.specials[z.special].flags.includes('tough') ? 0.7 : 1) * (z.tgt === null ? 3 : 1) * (braced ? 1.25 : 1) * (1 + 0.1 * (s.vet || 0));   // one that never saw it coming goes down quietly
         bt_hurt_zed(b, z, dmg, s, fx);
         m.mcd = 0.9;
         return;
       }
       if (m.mcd <= 0 && (s.stance === 'melee' || s.stance === 'guard' || st.range <= 0 || s.ammo <= 0)) {      // knives and rifle butts against the other company
         const e = foes.find((f) => f.hp > 0 && Math.hypot(f.x - m.x, f.y - m.y) < reachHand);
-        if (e) { bt_shoot_man(b, e, bt_int(b, st.melee[0], st.melee[1]), s, fx, bt_unaware(b, e, m)); m.mcd = 0.9; return; }
+        if (e) { bt_shoot_man(b, e, bt_int(b, st.melee[0], st.melee[1]) * (1 + 0.1 * (s.vet || 0)), s, fx, bt_unaware(b, e, m)); m.mcd = 0.9; return; }
       }
       if (broken || s.stance !== 'fire' || st.range <= 0 || s.ammo <= 0 || m.cd > 0 || runningNow) return;
       if (st.setup && s.still < st.setup) return;
@@ -1062,7 +1079,7 @@ function bt_men_step(b, grid, fx) {
       if (!target) return;
       s.ammo--;
       m.cd = st.rate * (0.85 + bt_rand(b) * 0.3);
-      let acc = st.acc * (s.moving ? 0.6 : 1) * (shaken ? 0.8 : 1) * (dark ? 0.85 : 1) * (1 - 0.45 * Math.hypot(target.x - m.x, target.y - m.y) / reach);
+      let acc = st.acc * (1 + 0.07 * (s.vet || 0)) * (s.moving ? 0.6 : 1) * (shaken ? 0.8 : 1) * (dark ? 0.85 : 1) * (1 - 0.45 * Math.hypot(target.x - m.x, target.y - m.y) / reach);
       if (sniping) acc = Math.min(0.92, acc * 1.4);
       const ambush = bt_unaware(b, target, m);
       if (ambush) acc = Math.min(0.95, acc * 1.3);

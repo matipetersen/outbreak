@@ -133,6 +133,16 @@ Engine: `src/campaign.js` (pure and deterministic like a battle, saved under `ou
 * **The company persists**: the men a squad loses stay lost. Recruits fill the gaps; a new squad costs a recruit a man and
   supplies; machine-gun teams need the armoury at Campo de Mayo. Pacheco (the Ford plant) is a depot, San Fernando's hospital
   gives recruits.
+* **Veterans** (`CP_RANKS`): a squad earns experience for every kill and every fight it comes back from (four for a win, two
+  for a loss). Verdes, Fogueados (12), Veteranos (35), Curtidos (70): each rank aims 7% better, hits 10% harder hand to hand
+  and holds 8 more morale, shown as stars on its cards. Recruits sent to fill its gaps water the experience down in proportion.
+* **The wounded**: of the men a battle costs, half were only hurt if you held the field, three in ten if you did not. They
+  come back to their squad in two days (one with San Fernando's hospital), or at once on a rest day; a squad that is gone
+  sends them to the recruits.
+* **Fortifying** a district you hold (`CP_FORT`: three supplies and a recruit, two levels, one a day, does not take the day):
+  the next defence there starts with two doors of the refuge or the bases barricaded for every level, stronger the higher,
+  and two more barricades to build; a faction picking one of your districts to come for passes over a fortified one more
+  often. The dead do not care. A district lost loses its walls.
 * **The night**: districts pay, the dead spread from the worst districts (and can overrun a faction's), and each faction
   acts on its plan (`CP_AI`): a plan drawn at random from what the faction is like, kept for a few days (Segadores one or
   two and fickle, Milicos three or four and steady, Renacidos in between), with a rumour when one that borders you changes

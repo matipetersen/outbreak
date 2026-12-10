@@ -326,4 +326,51 @@ const fakeBattle = (cs, victory, losses = 0) => ({ over: { victory }, kills: 5, 
   assert(c.zones.sanmiguel && c.zones.sanmiguel.owner === 'military' && c.zones.carapachay.owner === null);
   for (let i = 0; i < 4 && !c.over; i++) { if (c.event) OB.cp_decide(c, 0); else OB.cp_choose(c, { kind: 'rest' }); }
 }
+{ // veterans: experience from kills and fights survived; ranks carry into battle; recruits water them down
+  const cs = mk({}); cs.supplies = 20;
+  const q = cs.company[0];
+  assert.strictEqual(OB.cp_rank(q), 'Verdes');
+  q.xp = 40; assert.strictEqual(OB.cp_vet(q), 2);
+  OB.cp_choose(cs, { kind: 'clear', zone: 'olivos' });
+  assert.strictEqual(cs.op.cfg.company[0].vet, 2);
+  const b = OB.bt_new(cs.op.cfg), s = b.squads.find((x) => x.cid === q.id), green = b.squads.find((x) => x.cid === cs.company[2].id);
+  assert(s.vet === 2 && s.morale_max === green.morale_max + 16, 'they hold their nerve');
+  const fb = fakeBattle(cs, true); fb.squads[0].kills = 30;
+  OB.cp_finish_battle(cs, fb);
+  assert(q.xp === 74 && OB.cp_rank(q) === 'Curtidos' && cs.log.some((l) => /ya son curtidos/.test(l.text)), 'a rank earned, and told');
+  q.men = 3; cs.recruits = 9; OB.cp_refill(cs, q.id);
+  assert(q.men === 6 && q.xp === 37, 'half of them new: half the experience');
+}
+{ // the wounded: some of the fallen come back, more if you held the field; sooner with the hospital, at once with a rest
+  const cs = mk({}); cs.supplies = 20;
+  const q = cs.company[0], men = q.men;
+  OB.cp_choose(cs, { kind: 'clear', zone: 'olivos' });
+  OB.cp_finish_battle(cs, fakeBattle(cs, true, 4));
+  assert.strictEqual(q.men, men - 4);
+  assert.deepStrictEqual(cs.wounded.map((w) => w.n), [2], 'half of them only hurt');
+  const day = cs.day; while (cs.day < day + 2 && !cs.over) { if (cs.event) OB.cp_decide(cs, 0); else OB.cp_choose(cs, { kind: 'rest' }); }
+  assert(q.men >= men - 2 && !cs.wounded.length, 'back with their squad');
+  const l = mk({}); l.supplies = 20; const lq = l.company[0];
+  OB.cp_choose(l, { kind: 'clear', zone: 'olivos' }); OB.cp_finish_battle(l, fakeBattle(l, false, 4));
+  assert.strictEqual(l.wounded[0].n, 1, 'fewer carried off a lost field');
+  if (l.event) OB.cp_decide(l, 0);
+  const before = lq.men; OB.cp_choose(l, { kind: 'rest' });
+  assert(!l.wounded.length && lq.men === before + 1, 'a rest day gets everyone on their feet');
+}
+{ // fortifying: a district you hold, two levels, does not take the day; the next defence starts with doors barricaded
+  const cs = mk({}); cs.supplies = 10; cs.recruits = 4;
+  assert(OB.cp_ops(cs).some((o) => o.kind === 'fortify' && o.zone === 'florida'));
+  const day = cs.day;
+  assert(OB.cp_choose(cs, { kind: 'fortify', zone: 'florida' }).done && cs.zones.florida.fort === 1 && cs.day === day && cs.supplies === 7 && cs.recruits === 3);
+  assert(!OB.cp_ops(cs).some((o) => o.kind === 'fortify'), 'one a day');
+  cs.threat = { zone: 'florida', by: 'dead' };
+  const cfg = OB.cp_choose(cs, { kind: 'defend', zone: 'florida' }).battle;
+  assert.strictEqual(cfg.fort, 1);
+  const b = OB.bt_new(cfg), plain = OB.bt_new(Object.assign({}, cfg, { fort: 0 }));
+  assert(Object.keys(b.barricades).length === 2 && b.barricades_left === plain.barricades_left + 2, 'two doors walled up, two more to build');
+  assert(OB.bt_order_move(b, b.squads[0].id, [[1.5, 1.5]]), 'and your men can still get out');
+  const m = mk({}); m.zones.munro.owner = 'you'; m.zones.munro.fort = 2; m.threat = { zone: 'munro', by: 'raiders' };
+  OB.cp_choose(m, { kind: 'rest' });
+  assert(m.zones.munro.owner === 'raiders' && !m.zones.munro.fort, 'a district lost loses its walls');
+}
 console.log('campaign tests passed');

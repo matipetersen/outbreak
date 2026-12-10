@@ -201,6 +201,14 @@ function cp_add_squad(cs, type) {
   return q;
 }
 
+// Veterans: a squad earns experience with every kill and every fight it comes back from. Each rank aims and hits better
+// and holds its nerve longer; green recruits sent to fill its gaps water it down.
+const CP_RANKS = [{ xp: 0, name: 'Verdes' }, { xp: 12, name: 'Fogueados' }, { xp: 35, name: 'Veteranos' }, { xp: 70, name: 'Curtidos' }];
+const cp_vet = (q) => { let r = 0; CP_RANKS.forEach((k, i) => { if ((q.xp || 0) >= k.xp) r = i; }); return r; };
+const cp_rank = (q) => CP_RANKS[cp_vet(q)].name;
+// Fortifying a district you hold: walls up the refuge or the buildings, two levels. It does not take the day.
+const CP_FORT = { max: 2, supplies: 3, recruits: 1 };
+
 // ---------------------------------------------------------------- the company between battles
 const cp_squad_max = (q) => bt_type_stats('modern', q.type).men;
 // Fill a squad's empty places from the recruits: one recruit a man.
@@ -211,6 +219,7 @@ function cp_refill(cs, id) {
   if (need <= 0) return 'Ya están completos.';
   if (cs.recruits <= 0) return 'No hay reclutas para mandarles.';
   const n = Math.min(need, cs.recruits);
+  if (q.xp) q.xp = Math.floor(q.xp * q.men / (q.men + n));            // new faces water the veterans down
   q.men += n; cs.recruits -= n;
   return null;
 }
@@ -260,6 +269,7 @@ function cp_ops(cs) {
     else if (z.owner === 'enclave' && !cs.traded) ops.push({ kind: 'trade', zone: id });
   }
   for (const id of Object.keys(cs.zones)) if (cs.zones[id].survivors > 0 && (cs.zones[id].owner === 'you' || cp_frontier(cs).includes(id))) ops.push({ kind: 'rescue', zone: id });
+  if (!cs.fortified) for (const id of cp_mine(cs)) if ((cs.zones[id].fort || 0) < CP_FORT.max) ops.push({ kind: 'fortify', zone: id });
   ops.push({ kind: 'rest' });
   return ops;
 }
@@ -276,8 +286,9 @@ function cp_op_words_base(cs, op) {
     case 'defend': return { title: `Defender ${z.name}`, sub: op.by === 'dead' ? 'Viene una horda. Aguantá el refugio toda la noche.' : `${f.name} vienen a buscarla. Quedate con más edificios que ellos.` };
     case 'abandon': return { title: `Abandonar ${z.name}`, sub: 'Sacás a todos. Perdés el barrio, salvás a la compañía. No gasta el día.' };
     case 'rescue': return { title: `Rescate en ${z.name}`, sub: 'Hay gente encerrada en tres casas. Cada uno que saques es un recluta.' };
+    case 'fortify': { const lv = (cs.zones[op.zone].fort || 0) + 1; return { title: `Fortificar ${z.name}`, sub: `Tapiar puertas y ventanas del ${z.refuge.toLowerCase()} y sus alrededores (nivel ${lv}/${CP_FORT.max}): en la próxima defensa arrancás con ${2 * lv} barricadas puestas y más materiales, y a los que vienen a buscarla les cuesta más decidirse. ${CP_FORT.supplies} suministros y ${CP_FORT.recruits} recluta. No gasta el día.` }; }
     case 'trade': return { title: `Comerciar con ${CP_FACTIONS.enclave.name}`, sub: 'Tres suministros a cambio de su buena voluntad. No gasta el día.' };
-    case 'rest': return { title: 'Descansar', sub: `Hoy no se pelea. Los heridos se recuperan: dos reclutas más.${cs.zones.florida.dead ? ' En Florida limpian un nivel de muertos.' : ''}` };
+    case 'rest': return { title: 'Descansar', sub: `Hoy no se pelea: dos reclutas más, y los heridos vuelven todos de la enfermería.${cs.zones.florida.dead ? ' En Florida limpian un nivel de muertos.' : ''}` };
     default: return { title: op.kind, sub: '' };
   }
 }
@@ -286,7 +297,7 @@ function cp_op_words_base(cs, op) {
 function cp_battle_cfg(cs, op) {
   const zid = op.zone, z = cs.zones[zid], meta = CP_ZONES[zid];
   const cfg = { era: 'modern', zombies: cs.zombies, difficulty: cs.difficulty, seed: Math.floor(cp_rand(cs) * 1073741824), campaign: true, zone: zid, op: op.kind,
-                company: cs.company.filter((q) => q.men > 0).map((q) => ({ id: q.id, type: q.type, men: q.men, ammo: cp_ammo(q), name: q.name, call: q.call, type_name: CP_TYPES[q.type] })),
+                company: cs.company.filter((q) => q.men > 0).map((q) => ({ id: q.id, type: q.type, men: q.men, ammo: cp_ammo(q), name: q.name, call: q.call, type_name: CP_TYPES[q.type], vet: cp_vet(q) })),
                 places: meta.places, refuge_name: meta.refuge, layout: meta.layout };
   const held = (f) => cp_held_by(cs, f).length, left = (f) => Math.max(0, Math.min(2, held(f) - 1));
   const str = (f) => (cs.ai && cs.ai[f] ? cs.ai[f].str : 0);           // the people a faction gathered while you were busy
@@ -297,6 +308,7 @@ function cp_battle_cfg(cs, op) {
   else if (op.kind === 'defend' && op.by === 'dead') Object.assign(cfg, { objective: 'hold', turns: 8, density: 0.5 + 0.15 * Math.max(...meta.adj.map((n) => cs.zones[n].dead)) });
   else if (op.kind === 'defend') Object.assign(cfg, { objective: 'take', rivals: op.by, rival_name: CP_FACTIONS[op.by].name, defend: true, turns: 8, rival_squads: Math.max(2, Math.min(5, held(op.by) + (diff < 0 ? 0 : 1) + str(op.by))), reinforcements: Math.min(1, left(op.by)), density: 0.5 });
   else if (op.kind === 'rescue') Object.assign(cfg, { objective: 'rescue', density: 0.5 + 0.3 * z.dead });
+  if (op.kind === 'defend' && z.fort) cfg.fort = z.fort;               // what you built there is already standing
   return cfg;
 }
 
@@ -321,11 +333,18 @@ function cp_choose(cs, op) {
     cp_check_alliance(cs);
     return { done: true };
   }
+  if (op.kind === 'fortify') {
+    if (cs.supplies < CP_FORT.supplies || cs.recruits < CP_FORT.recruits) return { error: `Hacen falta ${CP_FORT.supplies} suministros y ${CP_FORT.recruits} recluta.` };
+    cs.supplies -= CP_FORT.supplies; cs.recruits -= CP_FORT.recruits; z.fort = (z.fort || 0) + 1; cs.fortified = true;
+    cp_log(cs, `${CP_ZONES[op.zone].name} está más firme: ${z.fort === 1 ? 'tapiaron las puertas del ' + CP_ZONES[op.zone].refuge.toLowerCase() : 'muros, troneras y una guardia fija'}.`);
+    return { done: true };
+  }
   if (op.kind === 'rest') {
     cs.recruits += 2;
+    cp_heal(cs, true);
     const fl = cs.zones.florida, scar = fl.dead > 0;
     if (scar) fl.dead--;                                               // a quiet day to clean the streets of home
-    cp_log(cs, `Un día sin tiros. Los heridos ya están de pie.${scar ? ' En Florida limpiaron las calles.' : ''}`);
+    cp_log(cs, `Un día sin tiros: dos más se suman a la compañía.${scar ? ' En Florida limpiaron las calles.' : ''}`);
     cp_end_day(cs);
     return { done: true };
   }
@@ -349,12 +368,20 @@ function cp_finish_battle(cs, b) {
   if (b) {
     if (b.spent) { cs.supplies = Math.max(0, cs.supplies - b.spent); cp_log(cs, `En el combate se gastaron ${b.spent} suministros en reabastecer.`); }
     cs.stats.kills += b.kills; cs.stats.saved += b.saved || 0;
+    cs.wounded = cs.wounded || [];
     for (const s of b.squads.filter((x) => x.side !== 'rival')) {
       const q = cs.company.find((x) => x.id === s.cid);
       if (!q) continue;
-      cs.stats.lost += q.men - s.men.length;
+      const down = q.men - s.men.length, hurt = Math.floor(down * (won ? 0.5 : 0.3));   // some of the fallen were only hurt, if you held the field to carry them off
+      cs.stats.lost += down - hurt;
+      if (hurt) cs.wounded.push({ q: q.id, n: hurt, back: cs.day + (cs.zones.sanfernando.owner === 'you' ? 1 : 2) });
+      const rank = cp_vet(q);
+      if (s.men.length) q.xp = (q.xp || 0) + (s.kills || 0) + (won ? 4 : 2);
       q.men = s.men.length; q.ammo = s.ammo;                            // what was not fired comes back
+      if (cp_vet(q) > rank) cp_log(cs, `${q.name} ya son ${cp_rank(q).toLowerCase()}.`);
     }
+    const hurt = cs.wounded.filter((w) => w.back > cs.day).reduce((a, w) => a + w.n, 0);
+    if (hurt) cp_log(cs, `Hay ${hurt} herido${hurt > 1 ? 's' : ''} en la enfermería${cs.zones.sanfernando.owner === 'you' ? ' del hospital de San Fernando' : ''}.`);
   }
   for (const q of cs.company.filter((x) => x.men <= 0)) cp_log(cs, `${q.name} ya no existe. No volvió nadie.`);
   cs.company = cs.company.filter((q) => q.men > 0);
@@ -426,7 +453,7 @@ function cp_lose_zone(cs, id, by) {
       : `${CP_FACTIONS[by].name} saquearon Florida: se llevaron la mitad de todo, y en el desorden entraron muertos (${z.dead}/3).`);
     return;
   }
-  z.owner = by === 'dead' ? null : by; if (by === 'dead') z.dead = 3;
+  z.owner = by === 'dead' ? null : by; if (by === 'dead') z.dead = 3; z.fort = 0;
   cp_log(cs, `Perdiste ${name}${by === 'dead' ? ': ahora es de los muertos' : ` a manos de ${CP_FACTIONS[by].name}`}.`);
 }
 
@@ -470,12 +497,13 @@ function cp_end_day(cs) {
   if (!cs.threat && !(cs.calm > cs.day)) {
     const exposed = mine.filter((id) => CP_ZONES[id].adj.some((n) => cs.zones[n].dead >= cp_diff(cs).horde_at));
     if (exposed.length && cp_rand(cs) < cp_diff(cs).horde) {
-      const t = cp_pick(cs, exposed);
+      const t = cp_pick(cs, exposed);                                  // the dead do not care about walls: they come anyway
       cs.threat = { zone: t, by: 'dead' };
       cp_log(cs, `Se está juntando una horda en el borde de ${CP_ZONES[t].name}. Mañana a la noche viene.`);
     }
   }
-  cs.day++; cs.traded = false;
+  cs.day++; cs.traded = false; cs.fortified = false;
+  cp_heal(cs, false);
   // the first night: a horde comes up from the General Paz for Florida
   if (cs.day === 2 && cp_diff(cs).first && !cs.threat) {
     cs.threat = { zone: 'florida', by: 'dead' };
@@ -490,6 +518,22 @@ function cp_end_day(cs) {
   if (cp_check_over(cs)) return;
   // and something happens that asks you to decide
   if (cp_rand(cs) < 0.6) cp_roll_event(cs);
+}
+
+// The wounded come back: to their own squad while it has room (and still exists), the rest to the recruits. A rest day
+// gets everyone on their feet.
+function cp_heal(cs, all) {
+  if (!cs.wounded || !cs.wounded.length) return;
+  let n = 0;
+  cs.wounded = cs.wounded.filter((w) => {
+    if (!all && w.back > cs.day) return true;
+    const q = cs.company.find((x) => x.id === w.q);
+    const room = q ? Math.min(w.n, cp_squad_max(q) - q.men) : 0;
+    if (room) q.men += room;
+    cs.recruits += w.n - room; n += w.n;
+    return false;
+  });
+  if (n) cp_log(cs, `Volvieron ${n === 1 ? 'un herido' : `${n} heridos`} de la enfermería.`);
 }
 
 // One faction's night: keep its plan or draw a new one, then act on it.
@@ -516,7 +560,9 @@ function cp_faction_night(cs, f) {
   };
   const raid = () => {
     if (!yours.length || cs.threat || cs.truce[f] >= cs.day + 1) return false;
-    const t = cp_pick(cs, yours);
+    const soft = yours.filter((n) => cp_rand(cs) < 1 / (1 + (cs.zones[n].fort || 0)));   // walls make them think twice
+    if (!soft.length) return false;
+    const t = cp_pick(cs, soft);
     cs.threat = { zone: t, by: f };
     cp_log(cs, `${F.name} se están juntando para quedarse con ${CP_ZONES[t].name}. Defendela mañana, o la perdés.${t === 'florida' ? ' Si entran a Florida, la saquean.' : ''}`);
     return true;
